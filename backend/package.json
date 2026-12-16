@@ -30,6 +30,7 @@
     "mammoth": "^1.13.1",
     "morgan": "^1.10.0",
     "multer": "^2.5.0",
+    "node-html-parser": "^9.0.22",
     "openai": "^5.23.2",
     "pdf-parse": "^2.4.5",
     "swagger-ui-express": "^5.0.1",

@@ -63,7 +63,9 @@ Answers that use such a document show a yellow ⚠️ note under the answer, and
 ### Pages from a website
 
 Besides files, a knowledge base can take a **link**: paste it under the upload box (🌐 *Import link*). Web pages, online PDFs and
-plain-text files work. The page's readable text is kept (menus, headers, footers and scripts are dropped) and indexed like an upload.
+plain-text files work. The page's readable text is kept and indexed like an upload: menus, scripts and forms are dropped; each small box
+(a course card, a price tile) is kept on one line so a price stays with its item; table rows stay rows; the footer's contact
+details (address, phone, e-mail) and the page's structured data (schema.org JSON-LD: names, prices, addresses) are kept too.
 The ↻ button on such a row downloads the page again, so the knowledge base gets the latest version. For safety only public
 `http(s)` sites are fetched: `localhost`, private-network and link-local addresses are refused (checked on every redirect).
 

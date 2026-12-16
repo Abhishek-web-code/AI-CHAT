@@ -184,6 +184,17 @@ interface Prepared {
   kbId: number | null;
 }
 
+/**
+ * Added to a question that comes with image(s). Without it, "who is he?" after a chat about Pushkar Singh Dhami
+ * got "The person in the image is Pushkar Singh Dhami" for a photo of someone else: the model took "he" from the chat.
+ */
+const IMAGE_FOCUS_NOTE =
+  "[About the attached image: answer about what THIS image shows. Words like he, she, they, this, it refer to the image, " +
+  "not to anyone mentioned earlier in the chat; do not assume the image shows a person or thing talked about before. " +
+  "Name a person only if the image itself makes it clear: a caption or name written in it, a name or number on clothing, " +
+  "or a widely recognized public figure you are confident about. If you are not sure who it is, say that you cannot tell " +
+  "for certain, and describe what is visible instead (clothing, team or logo, setting, text) — never guess a name from the earlier conversation.]";
+
 const IMAGE_ONLY_PROMPT = "(The user sent image(s) without any text. Describe what the image shows and help with whatever it contains.)";
 // Follow-up questions keep seeing the most recent images for this many messages.
 const IMAGE_MEMORY = 6;
@@ -358,8 +369,9 @@ async function prepare(
   const lang = detectLanguage(langSource);
   const tag = lang === "english" ? "Reply in English." : lang === "hindi" ? "Reply in Hindi (Devanagari)." : "Reply in Hinglish (Hindi written in English letters), like: 'Aapko saal mein 12 casual leave milti hain.' Not in English.";
   const last = messages[messages.length - 1];
-  if (typeof last.content === "string") last.content += `\n\n[${tag}]`;
-  else (last.content.find((p) => p.type === "text") as { text: string }).text += `\n\n[${tag}]`;
+  const focus = attachments.some(isImage) ? `\n\n${IMAGE_FOCUS_NOTE}` : "";
+  if (typeof last.content === "string") last.content += `${focus}\n\n[${tag}]`;
+  else (last.content.find((p) => p.type === "text") as { text: string }).text += `${focus}\n\n[${tag}]`;
 
   return {
     prompt: [
