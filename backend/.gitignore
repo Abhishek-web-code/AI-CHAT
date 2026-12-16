@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+uploads/*
+!uploads/.gitkeep
+vector_store/*
+!vector_store/.gitkeep
+*.log
+backups/
+evals/results/

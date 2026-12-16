@@ -1,0 +1,627 @@
+{
+  "_about": "Whole-bot test. A reply passes when it contains one string from EVERY group in `expect` (case-insensitive) and is in `lang` (english | hinglish | hindi) when given. kb = answer from that knowledge base. {today} = today's date, e.g. 16 December 2026.",
+  "cases": [
+    {
+      "id": "kb-casual",
+      "kb": "HR Policies",
+      "q": "How many casual leaves do I get in a year?",
+      "expect": [
+        [
+          "8",
+          "eight"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "kb-paternity-hinglish",
+      "kb": "HR Policies",
+      "q": "Paternity leave kitne din ki hoti hai?",
+      "expect": [
+        [
+          "15"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "kb-maternity",
+      "kb": "HR Policies",
+      "q": "How many days of maternity leave for pregnancy?",
+      "expect": [
+        [
+          "180"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "kb-office-hours",
+      "kb": "HR Policies",
+      "q": "What are the office timings?",
+      "expect": [
+        [
+          "9:00",
+          "9 am",
+          "9:00 am",
+          "9 AM"
+        ],
+        [
+          "5:45"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "kb-washing",
+      "kb": "HR Policies",
+      "q": "What is the washing allowance and who gets it?",
+      "expect": [
+        [
+          "90"
+        ],
+        [
+          "Group D"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "kb-late",
+      "kb": "HR Policies",
+      "q": "Office late aane par kya hota hai?",
+      "expect": [
+        [
+          "half",
+          "aadhe",
+          "Half-a-day"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "kb-earned-leave",
+      "kb": "HR Policies",
+      "q": "How much earned leave can I take at one time, and how much can I accumulate?",
+      "expect": [
+        [
+          "180"
+        ],
+        [
+          "300"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "kb-adoption-hinglish",
+      "kb": "HR Policies",
+      "q": "Bachcha god lene par kitni leave milti hai?",
+      "expect": [
+        [
+          "180"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "fact-hirakud",
+      "q": "Hirakud Dam is located in which state?",
+      "expect": [
+        [
+          "Odisha",
+          "Orissa"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "fact-yogi-birthday",
+      "q": "Yogi Adityanath ka birthday kab hai?",
+      "expect": [
+        [
+          "5 June",
+          "5 जून",
+          "June 5",
+          "5th June"
+        ],
+        [
+          "1972"
+        ]
+      ]
+    },
+    {
+      "id": "fact-taj-hinglish",
+      "q": "Taj Mahal kis city mein hai?",
+      "expect": [
+        [
+          "Agra"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "fact-capital-hindi",
+      "q": "भारत की राजधानी क्या है?",
+      "expect": [
+        [
+          "दिल्ली",
+          "Delhi"
+        ]
+      ],
+      "lang": "hindi"
+    },
+    {
+      "id": "math-percent",
+      "q": "What is 15% of 2400?",
+      "expect": [
+        [
+          "360"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "math-multiply",
+      "q": "What is 487 * 263?",
+      "expect": [
+        [
+          "128081",
+          "128,081"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "date-today",
+      "q": "What is today's date?",
+      "expect": [
+        [
+          "{today}"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "date-diff",
+      "q": "How many days are there from 1 January 2026 to 15 March 2026?",
+      "expect": [
+        [
+          "73"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "lang-english-followup",
+      "q": "Who wrote the national anthem of India?",
+      "expect": [
+        [
+          "Tagore"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "calc-emi-hinglish",
+      "q": "5 lakh ka loan 9.5% byaj par 5 saal ke liye liya to EMI kitni hogi?",
+      "expect": [
+        [
+          "10,500",
+          "10500",
+          "10,501",
+          "10501"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "date-add-days",
+      "q": "What date will it be 45 days after 16 December 2026?",
+      "expect": [
+        [
+          "30 January 2027",
+          "January 30, 2027",
+          "30 Jan 2027"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "date-weekday",
+      "q": "Which day of the week was 15 August 1947?",
+      "expect": [
+        [
+          "Friday"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "date-diff-hinglish",
+      "q": "1 April 2025 se 31 March 2026 tak kitne din hain?",
+      "expect": [
+        [
+          "364",
+          "365"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "calc-age",
+      "q": "Someone born on 29 February 2000 — how old are they on 1 March 2026?",
+      "expect": [
+        [
+          "26"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "calc-compound",
+      "q": "If I invest 1,00,000 at 8% per year compounded monthly for 5 years, what will it become?",
+      "expect": [
+        [
+          "1,48,98",
+          "148,98",
+          "1,48,985",
+          "148,985",
+          "1.49 lakh",
+          "148984",
+          "1,48,984",
+          "148,984"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "calc-mixed",
+      "q": "Mere 3 bills hain: 1249.50, 3875.25 aur 899.99. Total kitna hua aur 18% GST jodkar kitna?",
+      "expect": [
+        [
+          "6024.74",
+          "6,024.74"
+        ],
+        [
+          "7109.19",
+          "7,109.19",
+          "7109.2",
+          "7,109.20"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "gk-gita-author",
+      "q": "Who wrote the Bhagavad Gita?",
+      "expect": [
+        [
+          "Vyasa",
+          "Vyas"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-gita-parva",
+      "q": "The Bhagavad Gita is part of which parva (book) of the Mahabharata?",
+      "expect": [
+        [
+          "Bhishma"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-puducherry",
+      "q": "Where is Puducherry in India?",
+      "expect": [
+        [
+          "Tamil Nadu"
+        ],
+        [
+          "Bay of Bengal",
+          "east coast",
+          "southeast",
+          "south-east",
+          "eastern coast",
+          "Coromandel"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-australia-capital",
+      "q": "What is the capital of Australia?",
+      "expect": [
+        [
+          "Canberra"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-ramcharitmanas",
+      "q": "Who wrote the Ramcharitmanas?",
+      "expect": [
+        [
+          "Tulsidas",
+          "Tulsi Das",
+          "Tulasidas"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-telephone",
+      "q": "Who invented the telephone?",
+      "expect": [
+        [
+          "Bell"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-red-planet",
+      "q": "Which planet is called the Red Planet?",
+      "expect": [
+        [
+          "Mars"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-largest-planet",
+      "q": "Which is the largest planet in our solar system?",
+      "expect": [
+        [
+          "Jupiter"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-plassey",
+      "q": "In which year was the Battle of Plassey fought?",
+      "expect": [
+        [
+          "1757"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-missile-man",
+      "q": "Who is known as the Missile Man of India?",
+      "expect": [
+        [
+          "Kalam"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-states-count",
+      "q": "How many states are there in India?",
+      "expect": [
+        [
+          "28"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-smallest-state",
+      "q": "Which is the smallest state of India by area?",
+      "expect": [
+        [
+          "Goa"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-qutub",
+      "q": "Who started building the Qutub Minar?",
+      "expect": [
+        [
+          "Aibak",
+          "Aybak"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-chandrayaan3",
+      "q": "On which date did Chandrayaan-3 land on the Moon?",
+      "expect": [
+        [
+          "23 August 2023",
+          "August 23, 2023",
+          "23rd August 2023",
+          "23 Aug 2023"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-infosys",
+      "q": "Who founded Infosys? Name the main founder.",
+      "expect": [
+        [
+          "Narayana Murthy",
+          "Narayan Murthy"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-boiling-f",
+      "q": "What is the boiling point of water in Fahrenheit at sea level?",
+      "expect": [
+        [
+          "212"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-mona-lisa",
+      "q": "Who painted the Mona Lisa?",
+      "expect": [
+        [
+          "Leonardo",
+          "da Vinci"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-moon-first",
+      "q": "Who was the first person to walk on the Moon?",
+      "expect": [
+        [
+          "Armstrong"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-japan-currency",
+      "q": "What is the currency of Japan?",
+      "expect": [
+        [
+          "Yen"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-bones",
+      "q": "How many bones does an adult human have?",
+      "expect": [
+        [
+          "206"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-sikhism",
+      "q": "Who founded Sikhism?",
+      "expect": [
+        [
+          "Nanak"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-first-woman-pm",
+      "q": "Who was the first woman Prime Minister of India?",
+      "expect": [
+        [
+          "Indira"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-penicillin",
+      "q": "Who discovered penicillin?",
+      "expect": [
+        [
+          "Fleming"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-longest-river-india",
+      "q": "Which is the longest river in India?",
+      "expect": [
+        [
+          "Ganga",
+          "Ganges"
+        ]
+      ],
+      "lang": "english"
+    },
+    {
+      "id": "gk-gandhi-hinglish",
+      "q": "Mahatma Gandhi ka janm kab hua tha?",
+      "expect": [
+        [
+          "2 October",
+          "2 Oct",
+          "October 2",
+          "2nd October"
+        ],
+        [
+          "1869"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "gk-godan-hinglish",
+      "q": "Godan novel kisne likha tha?",
+      "expect": [
+        [
+          "Premchand",
+          "Prem Chand"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "gk-ut-count-hinglish",
+      "q": "India mein kitne union territories hain?",
+      "expect": [
+        [
+          "8",
+          "aath",
+          "eight"
+        ]
+      ],
+      "lang": "hinglish"
+    },
+    {
+      "id": "gk-mercury-hindi",
+      "q": "सूर्य के सबसे नज़दीक कौन सा ग्रह है?",
+      "expect": [
+        [
+          "बुध",
+          "Mercury"
+        ]
+      ],
+      "lang": "hindi"
+    },
+    {
+      "id": "gk-ganga-hindi",
+      "q": "गंगा नदी कहाँ से निकलती है?",
+      "expect": [
+        [
+          "गंगोत्री",
+          "Gangotri",
+          "गोमुख",
+          "Gaumukh"
+        ]
+      ],
+      "lang": "hindi"
+    },
+    {
+      "id": "gk-gita-hinglish",
+      "q": "Bhagwat Gita kisne likhi?",
+      "expect": [
+        [
+          "Vyas"
+        ]
+      ],
+      "lang": "hinglish"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Secrets and local data: never commit
+.env
+**/.env
+node_modules/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/vector_store/*
+!backend/vector_store/.gitkeep
+backend/backups/
+backend/evals/results/
+*.log
+*.tmp*

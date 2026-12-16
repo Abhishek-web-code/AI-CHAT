@@ -1,0 +1,307 @@
+// IDs: INT IDENTITY (1, 2, 3 ...) in every table.
+// SQL Server notes: Prisma does not support enums or Json on SQL Server,
+// so those are stored as String / NVarChar(Max). Secondary relations use
+// NoAction to avoid SQL Server's "multiple cascade paths" error.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         String   @default("USER") // USER | ADMIN
+  // Raised on password change/reset: tokens issued before stop working
+  tokenVersion Int      @default(0)
+  // false = disabled by an admin: cannot log in, existing sessions stop working
+  isActive     Boolean  @default(true)
+  // Questions allowed per day (IST). null = USER_DAILY_LIMIT from .env, 0 = no limit. Admins have no limit.
+  dailyLimit   Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  documents       Document[]
+  knowledgeBases  KnowledgeBase[]
+  chatSessions    ChatSession[]
+  trainingJobs    TrainingJob[]
+  verifiedAnswers VerifiedAnswer[]
+  loginAttempts   LoginAttempt[]
+  kbMemberships   KbMember[]
+  kbFaqs          KbFaq[]
+
+  @@map("users")
+}
+
+model KnowledgeBase {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  ownerId     Int
+  // Who can see and chat with it: all = every user | restricted = owner, admins and members only
+  visibility  String   @default("all")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  documents    Document[]
+  chatSessions ChatSession[]
+  members      KbMember[]
+  faqs         KbFaq[]
+
+  @@map("knowledge_bases")
+}
+
+// Questions and answers written in the app (no file). Indexed as one "FAQ" document of the knowledge base.
+model KbFaq {
+  id              Int      @id @default(autoincrement())
+  knowledgeBaseId Int
+  question        String   @db.NVarChar(1000)
+  answer          String   @db.NVarChar(Max)
+  createdById     Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  createdBy     User          @relation(fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([knowledgeBaseId])
+  @@map("kb_faqs")
+}
+
+// Users allowed into a restricted knowledge base.
+model KbMember {
+  knowledgeBaseId Int
+  userId          Int
+  createdAt       DateTime @default(now())
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([knowledgeBaseId, userId])
+  @@index([userId])
+  @@map("kb_members")
+}
+
+model Document {
+  id              Int      @id @default(autoincrement())
+  fileName        String
+  originalName    String
+  mimeType        String
+  sizeBytes       Int
+  storagePath     String
+  status          String   @default("UPLOADED") // UPLOADED | PROCESSING | INDEXED | FAILED
+  error           String?  @db.NVarChar(Max)
+  uploadedById    Int
+  knowledgeBaseId Int?
+  // Set for pages imported from a website: "Refresh" downloads it again
+  sourceUrl       String?  @db.NVarChar(2000)
+  // Optional, set by the owner: answers from an expired or old document carry a warning.
+  // Without effectiveDate the year in the file name (e.g. "Policy 2023.pdf") is used.
+  version         String?  @db.NVarChar(60)
+  effectiveDate   DateTime? @db.Date
+  validUntil      DateTime? @db.Date
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  uploadedBy    User            @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase?  @relation(fields: [knowledgeBaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  chunks        DocumentChunk[]
+
+  @@index([knowledgeBaseId])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id         Int      @id @default(autoincrement())
+  documentId Int
+  chunkIndex Int
+  content    String   @db.NVarChar(Max)
+  tokenCount Int?
+  pageNumber Int?
+  embedding  Bytes?   @db.VarBinary(Max) // Float32 vector (multilingual-e5-small, 384 dims)
+  vectorId   String? // reserved for an external vector DB
+  createdAt  DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_chunks")
+}
+
+model ChatSession {
+  id              Int      @id @default(autoincrement())
+  title           String?
+  userId          Int
+  knowledgeBaseId Int?
+  modelId         Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase? @relation(fields: [knowledgeBaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model         AIModel?       @relation(fields: [modelId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  messages      ChatMessage[]
+
+  @@index([userId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id          Int      @id @default(autoincrement())
+  sessionId   Int
+  role        String // system | user | assistant
+  content     String   @db.NVarChar(Max)
+  sources     String?  @db.NVarChar(Max) // JSON-encoded RAG citations
+  attachments String?  @db.NVarChar(Max) // JSON: [{ file, mimeType }] images stored under uploads/chat/<sessionId>/
+  tokensUsed  Int?
+  feedback    String? // up | down (assistant messages)
+  // Why 👎: wrong_fact | outdated | wrong_language | off_topic | incomplete | other
+  feedbackReason String? @db.NVarChar(40)
+  media       String?  @db.NVarChar(Max) // JSON: people/places named in the answer, with picture and description (Wikipedia)
+  // Assistant messages: the knowledge base the answer was searched in (for the knowledge base report). No FK on purpose.
+  knowledgeBaseId Int?
+  createdAt   DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([knowledgeBaseId, createdAt])
+  @@map("chat_messages")
+}
+
+model AIModel {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  provider    String // groq | openai | local ...
+  providerRef String // model id at the provider
+  baseModel   String?
+  isFineTuned Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  config      String?  @db.NVarChar(Max) // JSON
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  chatSessions ChatSession[]
+  trainingJobs TrainingJob[] @relation("ResultModel")
+
+  @@map("ai_models")
+}
+
+model TrainingJob {
+  id            Int       @id @default(autoincrement())
+  name          String
+  status        String    @default("PENDING") // PENDING | RUNNING | SUCCEEDED | FAILED | CANCELLED
+  baseModel     String
+  datasetPath   String?
+  hyperparams   String?   @db.NVarChar(Max) // JSON
+  logs          String?   @db.NVarChar(Max)
+  error         String?   @db.NVarChar(Max)
+  createdById   Int
+  resultModelId Int?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  resultModel AIModel? @relation("ResultModel", fields: [resultModelId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("training_jobs")
+}
+
+/// Answers confirmed by people (from 👎 corrections or added by an admin).
+/// Matching questions get these answers with top priority, over model memory, web and documents.
+model VerifiedAnswer {
+  id          Int      @id @default(autoincrement())
+  question    String   @db.NVarChar(Max)
+  answer      String   @db.NVarChar(Max) // empty while a 👎 report waits for the admin's answer
+  botAnswer   String?  @db.NVarChar(Max) // the answer the user marked wrong (👎)
+  embedding   Bytes?   @db.VarBinary(Max) // question embedding (normalized float32)
+  status      String   @default("active") // active | pending (waiting for admin approval)
+  messageId   Int? // assistant message that was corrected
+  reason      String?  @db.NVarChar(40) // why the user pressed 👎 (see ChatMessage.feedbackReason)
+  uses        Int      @default(0)
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("verified_answers")
+}
+
+/// Test cases added by admins from wrong answers; `npm run eval -- answers` runs them with evals/answers.json.
+model EvalCase {
+  id          Int      @id @default(autoincrement())
+  question    String   @db.NVarChar(2000)
+  /// JSON string[][]: the reply must contain one string of every group
+  expect      String   @db.NVarChar(Max)
+  lang        String?  @db.NVarChar(20) // english | hinglish | hindi
+  messageId   Int? // the wrong answer it came from
+  createdById Int?
+  createdAt   DateTime @default(now())
+
+  @@map("eval_cases")
+}
+
+/// A quality check run (nightly or started by an admin): part of the test set, so the AI quota lasts.
+model EvalRun {
+  id         Int       @id @default(autoincrement())
+  trigger    String    @db.NVarChar(20) // nightly | manual
+  status     String    @db.NVarChar(20) // running | done | skipped | error
+  note       String?   @db.NVarChar(500)
+  offset     Int       @default(0) // where in evals/answers.json this run started (the next run goes on from there)
+  total      Int       @default(0)
+  passed     Int       @default(0)
+  skipped    Int       @default(0) // stopped by an AI rate limit: not counted
+  accuracy   Int? // % of the counted cases
+  /// JSON: [{ id, q, ok, skipped, why, answer }]
+  results    String?   @db.NVarChar(Max)
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@map("eval_runs")
+}
+
+/// Every login / password attempt: brute-force lockouts (survive restarts) and login history for admins.
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  email     String   @db.NVarChar(255)
+  ip        String?  @db.NVarChar(64)
+  kind      String   @default("login") // login | change-password | register | admin-reset
+  success   Boolean
+  reason    String? // wrong_password | unknown_email | locked
+  userId    Int?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("login_attempts")
+}
+
+/// Wikipedia lookups for names in answers (picture, description, link). found=false: no confident match.
+model MediaEntity {
+  id          Int      @id @default(autoincrement())
+  nameKey     String   @unique @db.NVarChar(200) // lower-case name as asked
+  name        String   @db.NVarChar(200)
+  found       Boolean
+  title       String?  @db.NVarChar(300)
+  description String?  @db.NVarChar(500)
+  extract     String?  @db.NVarChar(Max)
+  image       String?  @db.NVarChar(1000)
+  imageLarge  String?  @db.NVarChar(1000)
+  url         String?  @db.NVarChar(1000)
+  fetchedAt   DateTime @default(now())
+
+  @@map("media_entities")
+}

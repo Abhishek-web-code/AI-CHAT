@@ -1,0 +1,22 @@
+{
+  "_about": "Knowledge-base search test. Each question must find a chunk that contains `expect` (any one of the strings) in the top results. kb = knowledge base name.",
+  "kb": "HR Policies",
+  "cases": [
+    { "q": "How many casual leaves are allowed in a year?", "expect": ["eight days for a calendar year"] },
+    { "q": "Saal mein kitni casual leave milti hai?", "expect": ["eight days for a calendar year"] },
+    { "q": "What is the maximum earned leave that can be accumulated?", "expect": ["accumulation of EL is 300 days"] },
+    { "q": "How much earned leave can be taken at one time?", "expect": ["180 days at a time"] },
+    { "q": "Paternity leave kitne din ki hoti hai?", "expect": ["Paternity Leave for a period of 15 days"] },
+    { "q": "How many days of maternity leave are given for pregnancy?", "expect": ["Pregnancy: 180 days"] },
+    { "q": "What are the office timings?", "expect": ["9:00 am to 5:45 pm"] },
+    { "q": "What is the washing allowance?", "expect": ["Rs 90 per month"] },
+    { "q": "How much advance notice is needed for extraordinary leave?", "expect": ["Three months’ advance notice", "Three months' advance notice"] },
+    { "q": "Who is eligible for leave travel concession?", "expect": ["one year of continuous service on the date of journey"] },
+    { "q": "Office late aane par kya hota hai?", "expect": ["Half-a-day Casual Leave will be debited"] },
+    { "q": "Within how much time must a travel claim be submitted?", "expect": ["within three months from the last date of return journey"] },
+    { "q": "Bachcha god lene par kitni leave milti hai?", "expect": ["child adoption leave, by an authority competent to grant leave, for 180 days"] },
+    { "q": "Who counts as family for LTC?", "expect": ["“Family” for the purpose of leave travel concession", "\"Family\" for the purpose of leave travel concession"] },
+    { "q": "Can commuted leave be taken after maternity leave without a medical certificate?", "expect": ["in continuation of maternity leave without a medical certificate"] },
+    { "q": "Can casual leave be taken for half a day?", "expect": ["Casual leave can be taken for half-day"] }
+  ]
+}

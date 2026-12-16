@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Training Platform</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M12 5l1.6 4.4L18 11l-4.4 1.6L12 17l-1.6-4.4L6 11l4.4-1.6z' fill='white'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- ================= Auth ================= -->
+  <section id="auth-view" class="auth hidden">
+    <div class="auth-hero">
+      <div class="brand brand-lg">
+        <span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/></svg></span>
+        <span>AI Training Platform</span>
+      </div>
+      <h1>Your documents.<br />Instant, accurate answers.</h1>
+      <p class="lead">Upload your PDFs, Word files and spreadsheets, then ask questions in English, Hindi or Hinglish.</p>
+      <ul class="features">
+        <li><span>📄</span><div><strong>Chat with documents</strong><small>Answers come only from your files, with sources.</small></div></li>
+        <li><span>🌐</span><div><strong>Live web search</strong><small>Current news and facts, not stale training data.</small></div></li>
+        <li><span>🗣️</span><div><strong>Speaks your language</strong><small>Replies in the language you ask in.</small></div></li>
+      </ul>
+      <div class="orb orb-1"></div><div class="orb orb-2"></div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <h2 id="auth-heading">Welcome back</h2>
+        <p id="auth-sub" class="muted">Log in to continue to your workspace.</p>
+        <div class="tabs">
+          <button id="tab-login" class="tab active" type="button">Login</button>
+          <button id="tab-register" class="tab" type="button">Register</button>
+        </div>
+        <form id="auth-form">
+          <label id="name-field" class="field hidden"><span>Name</span>
+            <input id="name" type="text" autocomplete="name" placeholder="Your name" />
+          </label>
+          <label class="field"><span>Email</span>
+            <input id="email" type="email" required autocomplete="email" placeholder="you@company.com" />
+          </label>
+          <label class="field"><span>Password</span>
+            <input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="8+ characters, with a letter and a number" />
+          </label>
+          <p id="auth-error" class="error"></p>
+          <button id="auth-submit" type="submit" class="btn btn-primary btn-block">Login</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= App ================= -->
+  <section id="app-view" class="app hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/></svg></span>
+        <span>AI Training</span>
+      </div>
+
+      <button id="new-chat" class="btn btn-primary btn-block" type="button">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg> New chat
+      </button>
+
+      <nav class="nav">
+        <button id="nav-chat" class="nav-btn active" type="button">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Chats
+        </button>
+        <button id="nav-kb" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h6"/></svg> Knowledge bases
+        </button>
+        <button id="nav-verified" class="nav-btn hidden" type="button" title="Answers confirmed by people; the bot gives them priority">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M12 3l7 3v6c0 4.4-3 8.3-7 9-4-.7-7-4.6-7-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg> Verified answers
+          <span id="va-pending" class="nav-count hidden"></span>
+        </button>
+        <button id="nav-admin" class="nav-btn hidden" type="button" title="Users, usage and login history">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Admin
+          <span id="ad-liked-count" class="nav-count hidden"></span>
+        </button>
+      </nav>
+
+      <div class="section-label">Recent chats</div>
+      <ul id="session-list" class="session-list"></ul>
+
+      <div class="user-card">
+        <span id="me-avatar" class="avatar"></span>
+        <div class="user-meta">
+          <span id="me-name"></span>
+          <small id="me-role"></small>
+        </div>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle dark mode">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <button id="pw-open" class="icon-btn" type="button" title="Change password">
+          <svg viewBox="0 0 24 24" class="ico"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/></svg>
+        </button>
+        <button id="logout" class="icon-btn" type="button" title="Logout">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div id="backdrop" class="backdrop"></div>
+
+    <dialog id="pw-dialog" class="dialog">
+      <form id="pw-form" method="dialog">
+        <h3>Change password</h3>
+        <p class="muted">You stay logged in here; other devices are logged out.</p>
+        <label>Current password<input id="pw-current" type="password" required autocomplete="current-password" /></label>
+        <label>New password<input id="pw-new" type="password" required minlength="8" autocomplete="new-password" placeholder="8+ characters, with a letter and a number" /></label>
+        <label>Confirm new password<input id="pw-confirm" type="password" required minlength="8" autocomplete="new-password" /></label>
+        <p id="pw-error" class="error" role="alert"></p>
+        <div class="dialog-foot">
+          <button id="pw-cancel" class="btn" type="button">Cancel</button>
+          <button id="pw-save" class="btn btn-primary" type="submit">Change password</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Chat -->
+    <main id="chat-view" class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" title="Menu">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div class="kb-picker">
+          <span class="picker-label">Answer from</span>
+          <select id="kb-select"></select>
+        </div>
+        <span id="kb-hint" class="hint"></span>
+      </header>
+
+      <div id="messages" class="messages"></div>
+      <div id="drop-overlay" class="drop-overlay hidden"><div>📎 Drop images or files to attach</div></div>
+
+      <form id="composer" class="composer">
+        <div id="composer-box" class="composer-box">
+          <div id="attach-preview" class="attach-preview hidden"></div>
+          <div class="composer-row">
+          <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.pptx,.txt,.md,.csv,.xlsx" multiple hidden />
+          <button id="attach-btn" type="button" class="attach-btn" title="Attach images or files: PDF, Word, Excel, TXT (or paste / drag)">
+            <svg viewBox="0 0 24 24" class="ico"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+          </button>
+          <textarea id="input" rows="1" placeholder="Ask anything… or attach a PDF, Word, Excel or image"></textarea>
+          <button id="send" type="submit" class="send-btn" title="Send">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+          </div>
+        </div>
+        <p id="usage-note" class="usage-note hidden"></p>
+        <p class="composer-note">Enter to send · Shift+Enter for a new line · 📎 / Ctrl+V / drag to add images &amp; files · AI can make mistakes, check important facts.</p>
+      </form>
+    </main>
+
+    <!-- Verified answers (admin) -->
+    <main id="verified-view" class="main hidden">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" title="Menu">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <h1 class="topbar-title">Verified answers</h1>
+      </header>
+      <div class="va-page">
+        <div class="kb-head">
+          <div>
+            <h2>Verified answers</h2>
+            <p class="muted">Answers confirmed by your team. When someone asks the same question (in any language), the bot uses these first, before its memory, web search or documents. Users add them with 👎 on a wrong answer; you approve them here.</p>
+          </div>
+        </div>
+
+        <form id="va-add" class="card va-form">
+          <label>Question<textarea id="va-q" rows="2" maxlength="2000" required placeholder="e.g. Yogi Adityanath ka birthday kab hai?"></textarea></label>
+          <label>Correct answer<textarea id="va-a" rows="3" maxlength="8000" required placeholder="e.g. Yogi Adityanath ka janm 5 June 1972 ko hua tha."></textarea></label>
+          <div class="va-form-foot"><button class="btn btn-primary" type="submit">Add verified answer</button></div>
+        </form>
+
+        <div class="va-tabs" role="tablist">
+          <button type="button" class="va-tab active" data-filter="">All</button>
+          <button type="button" class="va-tab" data-filter="pending">Waiting for approval</button>
+          <button type="button" class="va-tab" data-filter="active">Active</button>
+        </div>
+        <div id="va-list" class="va-list"></div>
+      </div>
+    </main>
+
+    <!-- Admin dashboard -->
+    <main id="admin-view" class="main hidden">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" title="Menu">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <h1 class="topbar-title">Admin</h1>
+      </header>
+      <div class="va-page ad-page">
+        <div class="kb-head">
+          <div>
+            <h2>Admin dashboard</h2>
+            <p class="muted">Usage, users, login history, and answers people liked.</p>
+          </div>
+          <button id="ad-refresh" class="btn" type="button">Refresh</button>
+        </div>
+
+        <div class="va-tabs" role="tablist">
+          <button type="button" class="va-tab ad-tab active" data-tab="overview">Overview</button>
+          <button type="button" class="va-tab ad-tab" data-tab="users">Users</button>
+          <button type="button" class="va-tab ad-tab" data-tab="logins">Login history</button>
+          <button type="button" class="va-tab ad-tab" data-tab="liked">👍 Liked answers</button>
+          <button type="button" class="va-tab ad-tab" data-tab="quality">Quality</button>
+        </div>
+
+        <section id="ad-overview" class="ad-pane"></section>
+        <section id="ad-users" class="ad-pane hidden"></section>
+        <section id="ad-logins" class="ad-pane hidden">
+          <div class="ad-filters">
+            <input id="ad-login-email" type="search" placeholder="Filter by email" />
+            <label class="ad-check"><input id="ad-login-failed" type="checkbox" /> Only failed</label>
+          </div>
+          <div id="ad-login-list"></div>
+        </section>
+        <section id="ad-liked" class="ad-pane hidden"></section>
+        <section id="ad-quality" class="ad-pane hidden"></section>
+      </div>
+    </main>
+
+    <dialog id="rp-dialog" class="dialog">
+      <form id="rp-form" method="dialog" novalidate>
+        <h3>Reset password</h3>
+        <p class="muted">For <b id="rp-user"></b>. They are logged out everywhere and must log in with the new password. Tell them the new password yourself.</p>
+        <label>New password<input id="rp-new" type="password" required minlength="8" autocomplete="new-password" placeholder="8+ characters, with a letter and a number" /></label>
+        <p id="rp-error" class="error" role="alert"></p>
+        <div class="dialog-foot">
+          <button id="rp-cancel" class="btn" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Reset password</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Knowledge bases -->
+    <main id="kb-view" class="main hidden">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" title="Menu">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <h1 class="topbar-title">Knowledge bases</h1>
+      </header>
+
+      <div class="kb">
+        <div class="kb-list-pane">
+          <form id="kb-create" class="inline-form">
+            <input id="kb-name" placeholder="New knowledge base…" required maxlength="150" />
+            <button class="btn btn-primary" type="submit">Create</button>
+          </form>
+          <ul id="kb-list" class="kb-list"></ul>
+        </div>
+
+        <div class="kb-detail-pane">
+          <div id="kb-empty" class="placeholder">
+            <div class="placeholder-icon">📚</div>
+            <h3>Select or create a knowledge base</h3>
+            <p class="muted">Group related documents (HR, Finance, Products…) and chat with them.</p>
+          </div>
+
+          <div id="kb-detail" class="hidden">
+            <div class="kb-head">
+              <div>
+                <h2 id="kb-title"></h2>
+                <p id="kb-meta" class="muted"></p>
+              </div>
+              <div class="row-actions">
+                <button id="kb-chat" class="btn btn-primary" type="button">
+                  <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Chat with this
+                </button>
+                <button id="kb-report-btn" class="btn" type="button">📊 Report</button>
+                <button id="kb-access-btn" class="btn" type="button">🔒 Access</button>
+                <button id="kb-delete" class="btn btn-danger" type="button">Delete</button>
+              </div>
+            </div>
+
+            <div id="kb-report" class="card kb-report hidden">
+              <div class="rep-head">
+                <h3>📊 How this knowledge base is used</h3>
+                <select id="kb-report-days" aria-label="Period">
+                  <option value="7">Last 7 days</option>
+                  <option value="30" selected>Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                  <option value="365">Last year</option>
+                </select>
+                <button id="kb-report-close" class="btn" type="button">Close</button>
+              </div>
+              <div id="kb-report-body"></div>
+            </div>
+
+            <div id="kb-access" class="card kb-access hidden">
+              <h3>🔒 Who can use this knowledge base</h3>
+              <div class="access-mode">
+                <label><input type="radio" name="kb-vis" value="all" /> <span><strong>Everyone</strong><small>All users can see it and chat with it</small></span></label>
+                <label><input type="radio" name="kb-vis" value="restricted" /> <span><strong>Only selected people</strong><small>The owner, admins and the people ticked below</small></span></label>
+              </div>
+              <div id="kb-access-people" class="access-people">
+                <input id="kb-access-filter" type="search" placeholder="Search people…" autocomplete="off" />
+                <ul id="kb-access-list" class="access-list"></ul>
+              </div>
+              <div class="access-foot">
+                <span id="kb-access-msg" class="muted"></span>
+                <button id="kb-access-cancel" class="btn" type="button">Close</button>
+                <button id="kb-access-save" class="btn btn-primary" type="button">Save access</button>
+              </div>
+            </div>
+
+            <div class="stats">
+              <div class="stat"><span id="stat-docs">0</span><small>Documents</small></div>
+              <div class="stat"><span id="stat-ready">0</span><small>Ready</small></div>
+              <div class="stat"><span id="stat-chunks">0</span><small>Indexed passages</small></div>
+            </div>
+
+            <label id="dropzone" class="dropzone">
+              <input id="file-input" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.xlsx,.jpg,.jpeg,.png,.webp" hidden />
+              <div class="drop-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              </div>
+              <strong>Drop files here or click to upload</strong>
+              <span class="muted">PDF · DOCX · PPTX · XLSX · CSV · TXT · MD · JPG/PNG pictures — up to 10 files at a time</span>
+            </label>
+            <form id="url-form" class="url-form">
+              <span class="url-ico">🌐</span>
+              <input id="url-input" type="url" required maxlength="2000" placeholder="Or add a web page / online PDF by its link — https://…" />
+              <button class="btn btn-primary" type="submit">Import link</button>
+            </form>
+            <p id="upload-msg" class="upload-msg"></p>
+
+            <div class="card">
+              <table class="docs">
+                <thead><tr><th>File</th><th>Size</th><th>Status</th><th>Passages</th><th></th></tr></thead>
+                <tbody id="doc-rows"></tbody>
+              </table>
+            </div>
+
+            <div id="faq-card" class="card faq-card">
+              <div class="faq-head">
+                <h3>📝 FAQ</h3>
+                <span id="faq-status" class="muted"></span>
+              </div>
+              <p class="muted">Common questions and their answers, written here — no file needed. The bot uses them like documents and cites them as “FAQ”.</p>
+              <form id="faq-form" class="faq-form">
+                <input id="faq-q" maxlength="1000" required placeholder="Question — e.g. What are the office hours?" />
+                <textarea id="faq-a" rows="3" maxlength="20000" required placeholder="Answer"></textarea>
+                <div class="faq-actions">
+                  <span id="faq-msg" class="muted"></span>
+                  <button id="faq-cancel" class="btn hidden" type="button">Cancel</button>
+                  <button id="faq-save" class="btn btn-primary" type="submit">Add question</button>
+                </div>
+              </form>
+              <input id="faq-filter" class="faq-filter hidden" type="search" placeholder="Search the FAQ…" autocomplete="off" />
+              <ul id="faq-list" class="faq-list"></ul>
+            </div>
+
+            <div class="card search-test">
+              <h3>🔎 Test search</h3>
+              <p class="muted">See which passages match a question — useful when an answer looks wrong.</p>
+              <form id="search-form" class="inline-form">
+                <input id="search-q" placeholder="Type a question…" />
+                <button class="btn btn-primary" type="submit">Search</button>
+              </form>
+              <ol id="search-results" class="search-results"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
