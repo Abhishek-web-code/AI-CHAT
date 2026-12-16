@@ -48,6 +48,21 @@ export const openapiSpec = {
       bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "Paste the token from /api/auth/login" },
     },
     schemas: {
+      CrawlStatus: {
+        type: "object",
+        properties: {
+          running: { type: "boolean" },
+          startUrl: { type: "string" },
+          maxPages: { type: "integer" },
+          added: { type: "integer", description: "Pages added so far" },
+          skipped: { type: "integer", description: "Pages already in the knowledge base" },
+          failed: { type: "integer" },
+          current: { type: "string", description: "The page being read now" },
+          startedAt: { type: "string", format: "date-time" },
+          finishedAt: { type: "string", format: "date-time" },
+          note: { type: "string", description: "Why it stopped early, if it did" },
+        },
+      },
       Error: {
         type: "object",
         properties: {
@@ -678,18 +693,46 @@ export const openapiSpec = {
         summary: "Import a web page or online PDF by its link (owner or ADMIN)",
         description:
           "Downloads the page (HTML, PDF or plain text, up to MAX_UPLOAD_MB), keeps its readable text and indexes it like an uploaded file. " +
-          "Only public http(s) sites: localhost and private-network addresses are refused, on every redirect too. Use `POST /api/documents/{id}/reprocess` to refresh it later.",
+          "Only public http(s) sites: localhost and private-network addresses are refused, on every redirect too. Use `POST /api/documents/{id}/reprocess` to refresh it later.\n\n" +
+          "With `crawl: true` the whole website is imported in the background, starting from this link (any page of the site) and the site's home page: " +
+          "pages of the same site are followed by their links (up to 3 clicks deep, then the sitemap), up to `maxPages`. Login, cart, sign-up and search pages, " +
+          "pages with `?query` and pages the site's robots.txt disallows are skipped, as are pages already in the knowledge base. The answer is 202 with the progress; " +
+          "follow it with `GET /api/knowledge-bases/{id}/crawl`.",
         security: bearer,
         parameters: [id("id", "Knowledge base id")],
-        requestBody: { required: true, ...json({ type: "object", required: ["url"], properties: { url: { type: "string", format: "uri" } } }, { url: "https://example.com/leave-policy" }) },
+        requestBody: {
+          required: true,
+          ...json(
+            {
+              type: "object",
+              required: ["url"],
+              properties: {
+                url: { type: "string", format: "uri" },
+                crawl: { type: "boolean", default: false, description: "Import the whole website, not just this page" },
+                maxPages: { type: "integer", minimum: 1, maximum: 60, default: 20, description: "With crawl: the most pages to add" },
+              },
+            },
+            { url: "https://example.com/pricing", crawl: true, maxPages: 30 },
+          ),
+        },
         responses: {
-          202: ok("Queued for indexing", ref("Document")),
+          202: ok("Queued for indexing (one page), or the website import started (crawl)", { oneOf: [ref("Document"), { type: "object", properties: { crawl: ref("CrawlStatus") } }] }),
           400: err("Not a public page / not HTML, PDF or text / too large / site unreachable"),
           403: err("Not the owner"),
           404: err("Not found"),
-          409: err("This link is already in the knowledge base"),
+          409: err("This link is already in the knowledge base / a website import is already running"),
           ...common,
         },
+      },
+    },
+    "/api/knowledge-bases/{id}/crawl": {
+      get: {
+        tags: ["Knowledge bases"],
+        summary: "Progress of the website import (owner or ADMIN)",
+        description: "The latest website import of this knowledge base since the server started, or null.",
+        security: bearer,
+        parameters: [id("id", "Knowledge base id")],
+        responses: { 200: ok("Progress", { allOf: [ref("CrawlStatus")], nullable: true }), 403: err("Not the owner"), 404: err("Not found"), ...common },
       },
     },
     "/api/knowledge-bases/{id}/access": {

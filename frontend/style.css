@@ -732,3 +732,6 @@ table.docs tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%,
 .rep-q small { font-size: 11px; }
 .rep-list .btn { padding: 5px 10px; font-size: 12px; white-space: nowrap; }
 @media (max-width: 700px) { .rep-tiles { grid-template-columns: repeat(2, 1fr); } }
+
+.url-crawl { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; color: var(--muted); cursor: pointer; }
+#crawl-msg { margin-top: 6px; }

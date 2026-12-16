@@ -1825,6 +1825,8 @@ async function openKb(id) {
   resetFaqForm();
   $("faq-form").classList.toggle("hidden", !canManage(kb));
   $("faq-filter").value = "";
+  $("crawl-msg").classList.add("hidden");
+  watchCrawl(id);
   await Promise.all([loadDocs(), loadFaqs()]);
 }
 
@@ -2243,13 +2245,19 @@ $("url-form").onsubmit = async (e) => {
   e.preventDefault();
   const url = $("url-input").value.trim();
   if (!url || !state.currentKb) return;
+  const crawl = $("url-crawl").checked;
   const btn = e.submitter || $("url-form").querySelector("button");
   btn.disabled = true;
   $("upload-msg").textContent = "⏳ Downloading " + hostOf(url) + "…";
   try {
-    const doc = await api("/knowledge-bases/" + state.currentKb + "/urls", { method: "POST", body: JSON.stringify({ url }) });
+    const data = await api("/knowledge-bases/" + state.currentKb + "/urls", { method: "POST", body: JSON.stringify({ url, crawl }) });
     $("url-input").value = "";
-    $("upload-msg").textContent = "✅ Added “" + doc.originalName + "”. Indexing runs in the background.";
+    if (crawl) {
+      $("upload-msg").textContent = "";
+      watchCrawl(state.currentKb);
+    } else {
+      $("upload-msg").textContent = "✅ Added “" + data.originalName + "”. Indexing runs in the background.";
+    }
     await loadKbs();
   } catch (err) {
     $("upload-msg").textContent = "❌ " + err.message;
@@ -2258,6 +2266,26 @@ $("url-form").onsubmit = async (e) => {
   }
 };
 
+/** Shows the progress of a website import and refreshes the document list while it runs. */
+let crawlTimer = null;
+async function watchCrawl(kbId) {
+  clearTimeout(crawlTimer);
+  if (kbId !== state.currentKb) return;
+  let st = null;
+  try { st = await api("/knowledge-bases/" + kbId + "/crawl"); } catch { /* ignore */ }
+  const msg = $("crawl-msg");
+  msg.classList.toggle("hidden", !st);
+  if (!st) return;
+  const counts = st.added + " page" + (st.added === 1 ? "" : "s") + " added" + (st.skipped ? " · " + st.skipped + " already there" : "") + (st.failed ? " · " + st.failed + " failed" : "");
+  if (st.running) {
+    msg.textContent = "🌐 Importing " + hostOf(st.startUrl) + ": " + counts + (st.current ? " · reading " + new URL(st.current).pathname : "") + "…";
+    crawlTimer = setTimeout(() => watchCrawl(kbId), 2000);
+    loadDocs();
+  } else {
+    msg.textContent = "✅ Website import finished: " + counts + (st.note ? " · " + st.note : "") + ". Indexing may take a little longer.";
+    loadKbs();
+  }
+}
 async function uploadFiles(files) {
   if (!files.length || !state.currentKb) return;
   const form = new FormData();

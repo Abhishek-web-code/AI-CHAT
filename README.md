@@ -69,6 +69,12 @@ details (address, phone, e-mail) and the page's structured data (schema.org JSON
 The ↻ button on such a row downloads the page again, so the knowledge base gets the latest version. For safety only public
 `http(s)` sites are fetched: `localhost`, private-network and link-local addresses are refused (checked on every redirect).
 
+**Whole website:** with **Whole website** ticked (the default), the link can be *any* page of a site: the bot reads that page and the
+site's home page, follows the site's own links (up to 3 clicks deep, then its `sitemap.xml`) and adds up to 20 pages (API: up to 60),
+so users can ask about anything on the site, e.g. a price that is only on the pricing page. It runs in the background with
+progress shown under the box; other sites, login/cart/sign-up/search pages, links with `?query` and pages the site's `robots.txt`
+forbids are skipped, and so are pages already in the knowledge base (run it again later to add new pages).
+
 ### Who can use a knowledge base
 
 New knowledge bases are open to **everyone**. The owner or an admin can click **🔒 Access** on the knowledge base page and choose
@@ -233,7 +239,8 @@ All routes except auth and health need `Authorization: Bearer <token>`.
 | GET | `/api/knowledge-bases/:id/report?days=30` | Usage report: most used documents, questions it could not answer, 👎 answers (owner or ADMIN) |
 | GET/POST | `/api/knowledge-bases/:id/faqs` | FAQ written in the app: list / add `{ question, answer }` |
 | PATCH/DELETE | `/api/knowledge-bases/:id/faqs/:faqId` | Edit / delete a FAQ entry |
-| POST | `/api/knowledge-bases/:id/urls` | Import a web page / online PDF by link (`{ url }`) |
+| POST | `/api/knowledge-bases/:id/urls` | Import a web page / online PDF by link (`{ url }`), or the whole website (`{ url, crawl: true, maxPages? }`) |
+| GET | `/api/knowledge-bases/:id/crawl` | Progress of the website import |
 | GET | `/api/knowledge-bases/:id/search?q=` | Debug: which chunks match a question |
 | PATCH | `/api/documents/:id` | Version and dates of a knowledge-base document (`{ version, effectiveDate, validUntil }`) |
 | DELETE | `/api/documents/:id` | Delete a document |

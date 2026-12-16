@@ -7,6 +7,7 @@ import { kbUpload } from "../../middlewares/upload.middleware";
 import { retrieve, buildContext } from "../../ai/rag/retriever";
 import * as kb from "./knowledge-base.service";
 import { kbReport } from "./kb-report";
+import { CRAWL_DEFAULT_PAGES, CRAWL_MAX_PAGES, crawlStatus, startCrawl } from "./site-crawl";
 
 const router = Router();
 router.use(requireAuth);
@@ -59,9 +60,23 @@ router.post("/:id/documents", kbUpload.array("files", 10), async (req, res) => {
 });
 
 // Import a web page / online PDF by its link
-const urlSchema = z.object({ url: z.string().trim().url().max(2000) });
+const urlSchema = z.object({
+  url: z.string().trim().url().max(2000),
+  // true: also import the site's other pages (pricing, courses, contact...) in the background
+  crawl: z.boolean().default(false),
+  maxPages: z.number().int().min(1).max(CRAWL_MAX_PAGES).default(CRAWL_DEFAULT_PAGES),
+});
 router.post("/:id/urls", validateBody(urlSchema), async (req, res) => {
-  res.status(202).json({ success: true, data: await kb.addUrl(req.user!, id(req.params.id), req.body.url) });
+  const kbId = id(req.params.id);
+  if (req.body.crawl) return res.status(202).json({ success: true, data: { crawl: await startCrawl(req.user!, kbId, req.body.url, req.body.maxPages) } });
+  res.status(202).json({ success: true, data: await kb.addUrl(req.user!, kbId, req.body.url) });
+});
+
+// Progress of a website import (null when none was started since the server started)
+router.get("/:id/crawl", async (req, res) => {
+  const kbId = id(req.params.id);
+  await kb.get(req.user!, kbId);
+  res.json({ success: true, data: crawlStatus(kbId) });
 });
 
 // FAQs written in the app (no file)

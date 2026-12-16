@@ -460,6 +460,12 @@ async function chatWithRetry(prompt: ChatMessage[], useKb: boolean, useVision: b
   return { content: EMPTY_REPLY, usage: undefined, model: "" };
 }
 
+const UNCITED_NOTE = [
+  "Your answer above cites no excerpt, so it was not taken from the knowledge base. Write it again using ONLY the numbered excerpts:",
+  "take every number, price, date and duration exactly as an excerpt states it, and cite the excerpt like [1] after each sentence.",
+  "If the excerpts do not contain the answer, say that it is not in the knowledge base. Same language as before.",
+].join(" ");
+
 /** The same prompt with a firmer language rule, for when a reply came back in the wrong language. */
 function withLanguageNote(prompt: ChatMessage[], lang: ReplyLanguage): ChatMessage[] {
   return [...prompt, { role: "system", content: retryLanguageNote(lang) }];
@@ -471,6 +477,21 @@ function withLanguageNote(prompt: ChatMessage[], lang: ReplyLanguage): ChatMessa
  */
 async function checkFacts(p: Prepared, answer: string): Promise<string | null> {
   if (!needsFactCheck(answer, p.evidence)) return null;
+  // A knowledge-base answer with numbers but no [n] citation came from the model's memory,
+  // not from the excerpts (e.g. "8 weeks" when the page says 5-6 weeks): ask once more.
+  if (p.useKb && p.sources.some((s) => !s.verified) && !/\[\d{1,2}\]|\[V\d+\]/.test(answer)) {
+    console.warn("[chat] knowledge-base answer cites nothing; asking again from the excerpts");
+    const prompt: ChatMessage[] = [...p.prompt, { role: "assistant", content: cleanReply(answer) }, { role: "system", content: UNCITED_NOTE }];
+    const again = await chatWithRetry(prompt, true, p.useVision, p.web).catch(() => null);
+    if (again && cleanReply(again.content) && again.content !== EMPTY_REPLY && !wrongLanguage(p.lang, again.content)) answer = again.content;
+    else return null;
+    const result = await factCheck(p.question, cleanReply(answer), p.evidence);
+    if (!result || result.ok) return answer;
+    console.warn(`[fact-check] ${result.problems.length} problem(s) after re-asking: ${result.problems.join(" | ")}`);
+    const fixPrompt: ChatMessage[] = [...p.prompt, { role: "assistant", content: cleanReply(answer) }, { role: "system", content: fixNote(result.problems) }];
+    const fixed = await chatWithRetry(fixPrompt, true, p.useVision, p.web).catch(() => null);
+    return fixed && cleanReply(fixed.content) && fixed.content !== EMPTY_REPLY && !wrongLanguage(p.lang, fixed.content) ? fixed.content : answer;
+  }
   const t = Date.now();
   const result = await factCheck(p.question, cleanReply(answer), p.evidence);
   if (!result || result.ok) {

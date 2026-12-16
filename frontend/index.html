@@ -323,9 +323,11 @@
             </label>
             <form id="url-form" class="url-form">
               <span class="url-ico">🌐</span>
-              <input id="url-input" type="url" required maxlength="2000" placeholder="Or add a web page / online PDF by its link — https://…" />
+              <input id="url-input" type="url" required maxlength="2000" placeholder="Or add a website by a link to any of its pages — https://…" />
+              <label class="url-crawl" title="Also import the site's other pages (pricing, courses, contact…), up to 20 pages"><input id="url-crawl" type="checkbox" checked /> Whole website</label>
               <button class="btn btn-primary" type="submit">Import link</button>
             </form>
+            <p id="crawl-msg" class="upload-msg hidden"></p>
             <p id="upload-msg" class="upload-msg"></p>
 
             <div class="card">

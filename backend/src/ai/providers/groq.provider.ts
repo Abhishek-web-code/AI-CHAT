@@ -107,6 +107,22 @@ const NO_SEARCH_NOTE: ChatMessage = {
     "Web search is unavailable right now. For facts you cannot be sure about (dates, numbers, current office holders, news), say clearly that you could not verify them instead of guessing.",
 };
 
+/**
+ * Gemini's OpenAI-compatible API keeps only ONE system message (tested: with a system prompt
+ * holding the knowledge-base excerpts and a later system language rule, the excerpts were
+ * dropped and the model answered from memory). For the backup: the system messages before the
+ * first chat turn become one, and later ones are sent as user notes, where they still apply.
+ */
+function oneSystemMessage(messages: ChatMessage[]): ChatMessage[] {
+  const lead: string[] = [];
+  let i = 0;
+  for (; i < messages.length && messages[i].role === "system"; i++) lead.push(messages[i].content as string);
+  const rest = messages.slice(i).map((m) =>
+    m.role === "system" ? { role: "user" as const, content: `(Instruction for your reply: ${m.content as string})` } : m,
+  );
+  return lead.length ? [{ role: "system", content: lead.join("\n\n") }, ...rest] : rest;
+}
+
 type GroqParams = Parameters<Groq["chat"]["completions"]["create"]>[0];
 interface Completion {
   choices: { message?: { content?: string | null } }[];
@@ -254,7 +270,8 @@ class GroqProvider {
   private params(target: Target, messages: ChatMessage[], opts: ChatOptions, web: boolean) {
     const wantsWeb = opts.webSearch ?? env.GROQ_WEB_SEARCH;
     const useWeb = web && wantsWeb && supportsWebSearch(target);
-    const msgs = wantsWeb && !useWeb ? [NO_SEARCH_NOTE, ...messages] : messages;
+    const withNote = wantsWeb && !useWeb ? [NO_SEARCH_NOTE, ...messages] : messages;
+    const msgs = target.kind === "backup" ? oneSystemMessage(withNote) : withNote;
     const maxTokens = opts.maxTokens ?? 2048;
     return {
       model: target.model,

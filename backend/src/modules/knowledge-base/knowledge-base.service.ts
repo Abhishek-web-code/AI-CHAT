@@ -203,7 +203,7 @@ export async function removeFaq(actor: Actor, kbId: number, faqId: number) {
 const URL_UA = "AI-Training-Platform/1.0 (knowledge base import)";
 
 /** Downloads a page (HTML, PDF or plain text) and writes it to the upload folder. */
-async function download(url: string) {
+export async function download(url: string) {
   let page;
   try {
     page = await fetchPublic(url, { maxBytes: env.MAX_UPLOAD_MB * 1024 * 1024, userAgent: URL_UA });
@@ -233,8 +233,11 @@ export async function addUrl(actor: Actor, id: number, url: string) {
   await getManageable(actor, id);
   const existing = await prisma.document.findFirst({ where: { knowledgeBaseId: id, sourceUrl: url.trim() }, select: { id: true } });
   if (existing) throw new AppError(409, "This link is already in the knowledge base. Use Refresh on it to download it again.");
+  return saveWebPage(actor, id, url.trim(), await download(url));
+}
 
-  const file = await download(url);
+/** Stores a downloaded page as a knowledge-base document and queues it for indexing. */
+export async function saveWebPage(actor: Actor, kbId: number, sourceUrl: string, file: Awaited<ReturnType<typeof download>>) {
   const doc = await prisma.document.create({
     data: {
       fileName: file.fileName,
@@ -242,9 +245,9 @@ export async function addUrl(actor: Actor, id: number, url: string) {
       mimeType: file.mimeType,
       sizeBytes: file.sizeBytes,
       storagePath: file.storagePath,
-      sourceUrl: url.trim(),
+      sourceUrl,
       uploadedById: actor.id,
-      knowledgeBaseId: id,
+      knowledgeBaseId: kbId,
     },
   });
   enqueueDocument(doc.id);
