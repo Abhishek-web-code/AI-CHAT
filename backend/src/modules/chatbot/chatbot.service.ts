@@ -123,7 +123,11 @@ function ragPrompt(kbName: string, context: string, englishQuestion?: string | n
 
 /** Removes Groq browser citation markers such as 【5†L12-L18】. */
 export function cleanReply(text: string) {
-  return text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/【[^】]*】/g, "").replace(/[ \t]+\n/g, "\n").trim();
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    // 【2】 is an excerpt number written in full-width brackets: keep it as [2]. 【5†L12-L18】 (browser) is dropped.
+    .replace(/【(\d{1,2})】/g, "[$1]")
+    .replace(/【[^】]*】/g, "").replace(/[ \t]+\n/g, "\n").trim();
 }
 
 export async function createSession(userId: number, title?: string, knowledgeBaseId?: number) {

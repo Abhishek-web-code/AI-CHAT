@@ -74,6 +74,15 @@ function isFailedGeneration(err: unknown) {
   return e?.status === 400 && /failed_generation|Parsing failed|tool call validation/i.test(e.message ?? "");
 }
 
+/** A request that got no answer in time: the provider is overloaded, so don't wait for it again. */
+function isTimeout(err: unknown) {
+  const e = err as { name?: string; message?: string };
+  return /timeout/i.test(e?.name ?? "") || /timed? ?out/i.test(e?.message ?? "");
+}
+
+/** The backup can hang when Google is overloaded (gemini-3.8-flash took 60s+ for "Say OK"): give up sooner. */
+const BACKUP_TIMEOUT_MS = 45_000;
+
 /** Network errors, timeouts and 5xx: worth one more try. */
 function isTransient(err: unknown) {
   const status = (err as { status?: number })?.status;
@@ -188,7 +197,7 @@ class GroqProvider {
         baseURL: env.FALLBACK_API_URL,
         apiKey: env.FALLBACK_API_KEY || "none", // Ollama needs no key
         maxRetries: 0,
-        timeout: 120_000,
+        timeout: BACKUP_TIMEOUT_MS,
       });
     }
     return this.backup;
@@ -208,7 +217,11 @@ class GroqProvider {
       : [];
     const all: Target[] = groqModels.map((model) => ({ kind: "groq", model }));
     // The backup gets image requests only when its model can see images.
-    if (this.hasBackup() && (!hasImages(messages) || env.FALLBACK_VISION)) all.push({ kind: "backup", model: env.FALLBACK_MODEL });
+    if (this.hasBackup() && (!hasImages(messages) || env.FALLBACK_VISION)) {
+      all.push({ kind: "backup", model: env.FALLBACK_MODEL });
+      // Then the backup's helper model: when the main backup model is down or overloaded, a smaller one still answers.
+      if (env.FALLBACK_HELPER_MODEL && env.FALLBACK_HELPER_MODEL !== env.FALLBACK_MODEL) all.push({ kind: "backup", model: env.FALLBACK_HELPER_MODEL });
+    }
 
     const available = all.filter((t) => (this.limitedUntil.get(label(t)) ?? 0) <= Date.now());
     if (available.length) return available;
@@ -282,6 +295,12 @@ class GroqProvider {
           return result;
         } catch (err) {
           lastErr = err;
+          if (isTimeout(err)) {
+            // No answer in time: skip this model for a few minutes instead of making the user wait again.
+            this.limitedUntil.set(name, Date.now() + 5 * 60_000);
+            console.warn(`[ai] ${name} did not answer in time, skipping it for 5 min`);
+            break; // next target
+          }
           if (isTransient(err) && !transientRetried) {
             transientRetried = true;
             console.warn(`[ai] ${name}: ${(err as Error).message}, retrying once`);
