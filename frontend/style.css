@@ -735,3 +735,33 @@ table.docs tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%,
 
 .url-crawl { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; color: var(--muted); cursor: pointer; }
 #crawl-msg { margin-top: 6px; }
+
+/* ---- Forgot / reset password ---- */
+.link-btn { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.forgot-row { display: flex; justify-content: flex-end; margin: -6px 0 10px; }
+.back-login { display: block; margin: 14px auto 0; }
+.auth-info { background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 11px; font-weight: 700; }
+.rr-card { padding: 14px 16px; }
+.rr-card h3 { margin: 0 0 4px; font-size: 15px; }
+.rr-card > p { margin: 0 0 10px; font-size: 13.5px; }
+.rr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border); }
+.rr-who { flex: 1; min-width: 200px; }
+.rr-who small { display: block; }
+.rr-link { display: flex; gap: 6px; width: 100%; }
+.rr-link input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 13px; }
+
+/* Admin: training data */
+.tr-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.tr-check { gap: 8px; flex-wrap: wrap; color: var(--text); }
+.tr-check b { font-variant-numeric: tabular-nums; }
+.tr-check .muted { font-size: .82rem; }
+.tr-sub { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; margin-top: 10px; }
+.tr-sys { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); margin-top: 6px; }
+.tr-sys textarea { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
+.tr-skip { margin: 4px 0 0; padding-left: 18px; font-size: .85rem; }
+.tr-pre { margin: 6px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--surface-2, rgba(127,127,127,.08)); border-radius: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.tr-how { margin-top: 12px; }
+.tr-how summary { cursor: pointer; font-weight: 600; }
+.tr-how ol { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }

@@ -27,6 +27,10 @@ const FOLLOW_UP =
   /\b(isko|isse|iska|iski|iske|uska|uski|uske|unka|unki|unke|inka|ye|yeh|woh|wo|this|that|these|those|it|its|they|them|he|she|his|her|him|aur|also|again|phir|dobara|same|above|upar|previous|pichla|pichle|convert|translate|more|detail|explain)\b/i;
 
 /** True when the question can be understood without the chat before it. */
+/** Live things (scores, weather, markets) change by the minute: never answered from the cache. */
+const LIVE = /\b(live|score|scores|scorecard|runs?|wickets?|overs?|abhi|right now|currently|weather|mausam|temperature|stock|share price|sensex|nifty|traffic)\b/i;
+export const isLive = (question: string) => LIVE.test(question);
+
 export function isStandalone(question: string, hasHistory: boolean) {
   if (!hasHistory) return true;
   const words = question.trim().split(/\s+/).length;

@@ -8,14 +8,14 @@ import { env } from "../../config/env";
 import { deleteSessionFiles, isDocument, isImage, parseAttachments, saveImages, toDataUrl, type Attachment } from "./attachments";
 import { resolveDocuments, retrieveFromDocuments } from "./chat-documents";
 import type { SearchHit } from "../../ai/rag/vector-store";
-import { planSearch, type SearchPlan } from "../../ai/search/search-planner";
+import { isComplaint, planSearch, type SearchPlan } from "../../ai/search/search-planner";
 import { findVerified, type VerifiedMatch } from "../verified/verified.service";
 import { formatResults, webSearch, type WebResult } from "../../ai/search/web-search";
 import { factCheck, fixNote, needsFactCheck } from "../../ai/fact-check";
 import { compute, computeSection, todayIso } from "../../ai/tools/compute";
 import { assertWithinLimit } from "./usage-limit";
 import { canUse as canUseKb } from "../knowledge-base/knowledge-base.service";
-import { cacheKey, getAnswer, isStandalone, linkMessage, putAnswer, type CachedAnswer } from "./answer-cache";
+import { cacheKey, forgetMessage, getAnswer, isLive, isStandalone, linkMessage, putAnswer, type CachedAnswer } from "./answer-cache";
 
 const HISTORY_LIMIT = 20;
 
@@ -44,6 +44,7 @@ function webSection(query: string, results: WebResult[], offset = 0) {
     "Rules for using these results:",
     "- Answer from these results; they are newer than your memory. If they conflict with what you remember, trust the results.",
     "- Prefer the most recent and most reliable sources; check the dates. Give exact names, numbers, scores and dates as written.",
+    "- Scores: live blogs and match reports list both teams' innings and often older matches. Give a score for a team only when the result clearly says it is that team's score in that match (e.g. 'India 363/5' or 'India scored…'); never give one team's total as the other's. For a match still being played, give the newest score with its over count; if results disagree, say so and give the newest one.",
     "- Cite the results you used, like [1] or [2][3], right after the sentence they support. Use only these numbers.",
     "- If the results do not contain the answer but it is well-established general knowledge (geography, history, science, famous people), answer from your own knowledge without citing anything. Do not mention the search or the results, and do not say you could not find a source.",
     "- If the question is about something recent or exact (news, scores, prices, office holders) and the results do not contain it, say you could not find it, and give only what you are sure of.",
@@ -221,6 +222,12 @@ async function prepare(
     await prisma.chatMessage.findMany({ where: { sessionId }, orderBy: { createdAt: "desc" }, take: HISTORY_LIMIT })
   ).reverse();
 
+  // "wrong answer hai": like a 👎, the last answer is never served from the cache again.
+  if (isComplaint(content)) {
+    const lastAnswer = [...history].reverse().find((m) => m.role === "assistant");
+    if (lastAnswer) forgetMessage(lastAnswer.id);
+  }
+
   const attachments: Attachment[] = [...(await saveImages(sessionId, images)), ...(await resolveDocuments(sessionId, documentIds))];
   await prisma.chatMessage.create({
     data: { sessionId, role: "user", content, attachments: attachments.length ? JSON.stringify(attachments) : null },
@@ -249,7 +256,7 @@ async function prepare(
 
   // Answer cache: a standalone question with no files/images in the chat.
   let answerKey: string | undefined;
-  if (!opts.noCache && content.trim() && !historyAtts.length && !attachments.length && isStandalone(content, history.length > 0)) {
+  if (!opts.noCache && content.trim() && !historyAtts.length && !attachments.length && !isLive(content) && isStandalone(content, history.length > 0)) {
     const kbVersion = kb
       ? JSON.stringify(await prisma.document.aggregate({ where: { knowledgeBaseId: kb.id }, _count: true, _max: { updatedAt: true } }))
       : "";

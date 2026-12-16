@@ -30,7 +30,7 @@
       <div class="auth-card">
         <h2 id="auth-heading">Welcome back</h2>
         <p id="auth-sub" class="muted">Log in to continue to your workspace.</p>
-        <div class="tabs">
+        <div id="auth-tabs" class="tabs">
           <button id="tab-login" class="tab active" type="button">Login</button>
           <button id="tab-register" class="tab" type="button">Register</button>
         </div>
@@ -38,14 +38,20 @@
           <label id="name-field" class="field hidden"><span>Name</span>
             <input id="name" type="text" autocomplete="name" placeholder="Your name" />
           </label>
-          <label class="field"><span>Email</span>
+          <label id="email-field" class="field"><span>Email</span>
             <input id="email" type="email" required autocomplete="email" placeholder="you@company.com" />
           </label>
-          <label class="field"><span>Password</span>
+          <label id="password-field" class="field"><span id="password-label">Password</span>
             <input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="8+ characters, with a letter and a number" />
           </label>
-          <p id="auth-error" class="error"></p>
+          <label id="confirm-field" class="field hidden"><span>Confirm new password</span>
+            <input id="password2" type="password" minlength="8" autocomplete="new-password" placeholder="Type it again" />
+          </label>
+          <div id="forgot-row" class="forgot-row"><button id="forgot-link" type="button" class="link-btn">Forgot password?</button></div>
+          <p id="auth-info" class="auth-info hidden" role="status"></p>
+          <p id="auth-error" class="error" role="alert"></p>
           <button id="auth-submit" type="submit" class="btn btn-primary btn-block">Login</button>
+          <button id="back-login" type="button" class="link-btn back-login hidden">← Back to login</button>
         </form>
       </div>
     </div>
@@ -202,10 +208,11 @@
 
         <div class="va-tabs" role="tablist">
           <button type="button" class="va-tab ad-tab active" data-tab="overview">Overview</button>
-          <button type="button" class="va-tab ad-tab" data-tab="users">Users</button>
+          <button type="button" class="va-tab ad-tab" data-tab="users">Users <span id="ad-reset-count" class="tab-count hidden" title="Password reset requests waiting"></span></button>
           <button type="button" class="va-tab ad-tab" data-tab="logins">Login history</button>
           <button type="button" class="va-tab ad-tab" data-tab="liked">👍 Liked answers</button>
           <button type="button" class="va-tab ad-tab" data-tab="quality">Quality</button>
+          <button type="button" class="va-tab ad-tab" data-tab="training">Training data</button>
         </div>
 
         <section id="ad-overview" class="ad-pane"></section>
@@ -219,6 +226,7 @@
         </section>
         <section id="ad-liked" class="ad-pane hidden"></section>
         <section id="ad-quality" class="ad-pane hidden"></section>
+        <section id="ad-training" class="ad-pane hidden"></section>
       </div>
     </main>
 

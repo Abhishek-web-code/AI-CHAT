@@ -65,6 +65,16 @@ const envSchema = z.object({
   QUERY_REWRITE_MODEL: z.string().default("openai/gpt-oss-20b"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
   JWT_EXPIRES_IN: z.string().default("7d"),
+  // "Forgot password" e-mails. Without SMTP_HOST the request goes to the admins instead.
+  SMTP_HOST: z.string().optional().default(""),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), // true for port 465
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASS: z.string().optional().default(""),
+  SMTP_FROM: z.string().optional().default(""),
+  // The address users open the app at, for links in e-mails (default: the address of the request)
+  APP_URL: z.string().optional().default(""),
+  RESET_LINK_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
 });
 
 const parsed = envSchema.safeParse(process.env);

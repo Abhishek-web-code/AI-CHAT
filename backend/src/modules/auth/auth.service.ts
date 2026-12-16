@@ -14,7 +14,7 @@ export function toPublicUser(user: User) {
   return rest;
 }
 
-function issue(user: User) {
+export function issue(user: User) {
   return {
     user: toPublicUser(user),
     token: signToken({ sub: String(user.id), email: user.email, role: user.role, ver: user.tokenVersion }),

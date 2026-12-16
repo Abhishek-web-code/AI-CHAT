@@ -35,6 +35,7 @@ model User {
   loginAttempts   LoginAttempt[]
   kbMemberships   KbMember[]
   kbFaqs          KbFaq[]
+  passwordResets  PasswordReset[]
 
   @@map("users")
 }
@@ -287,6 +288,27 @@ model LoginAttempt {
   @@index([email, createdAt])
   @@index([ip, createdAt])
   @@map("login_attempts")
+}
+
+/// "Forgot password": a one-time reset link (only its SHA-256 is stored). Sent by e-mail when SMTP is set up;
+/// otherwise the request waits for an admin, who makes the link and gives it to the user.
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String?   @db.NVarChar(64) // null while waiting for an admin
+  channel   String    @default("email") @db.NVarChar(10) // email | admin
+  status    String    @default("pending") @db.NVarChar(12) // pending | sent | used | closed
+  ip        String?   @db.NVarChar(64)
+  expiresAt DateTime?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("password_resets")
 }
 
 /// Wikipedia lookups for names in answers (picture, description, link). found=false: no confident match.

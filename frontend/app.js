@@ -188,26 +188,92 @@ function mdText(src) {
 }
 
 // ================= Auth =================
+// Modes: login | register | forgot (ask for a reset link) | reset (set a new password with a link)
+const AUTH_TEXT = {
+  login: ["Welcome back", "Log in to continue to your workspace.", "Login"],
+  register: ["Create your account", "It takes less than a minute.", "Create account"],
+  forgot: ["Forgot your password?", "Enter your account e-mail and we'll help you set a new password.", "Send reset link"],
+  reset: ["Set a new password", "Choose a new password for your account.", "Save new password"],
+};
 function setMode(mode) {
   state.mode = mode;
+  const [heading, sub, submit] = AUTH_TEXT[mode];
+  $("auth-tabs").classList.toggle("hidden", mode === "forgot" || mode === "reset");
   $("tab-login").classList.toggle("active", mode === "login");
   $("tab-register").classList.toggle("active", mode === "register");
-  $("name-field").classList.toggle("hidden", mode === "login");
-  $("auth-submit").textContent = mode === "login" ? "Login" : "Create account";
-  $("auth-heading").textContent = mode === "login" ? "Welcome back" : "Create your account";
-  $("auth-sub").textContent = mode === "login" ? "Log in to continue to your workspace." : "It takes less than a minute.";
+  $("name-field").classList.toggle("hidden", mode !== "register");
+  $("email-field").classList.toggle("hidden", mode === "reset");
+  $("email").required = mode !== "reset";
+  $("password-field").classList.toggle("hidden", mode === "forgot");
+  $("password").required = mode !== "forgot";
+  $("password-label").textContent = mode === "reset" ? "New password" : "Password";
   $("password").autocomplete = mode === "login" ? "current-password" : "new-password";
+  $("confirm-field").classList.toggle("hidden", mode !== "reset");
+  $("password2").required = mode === "reset";
+  $("forgot-row").classList.toggle("hidden", mode !== "login");
+  $("back-login").classList.toggle("hidden", mode !== "forgot" && mode !== "reset");
+  $("auth-submit").textContent = submit;
+  $("auth-submit").disabled = false;
+  $("auth-heading").textContent = heading;
+  $("auth-sub").textContent = sub;
   $("auth-error").textContent = "";
+  $("auth-info").classList.add("hidden");
+  if (mode === "reset") { $("password").value = ""; $("password2").value = ""; }
 }
 $("tab-login").onclick = () => setMode("login");
 $("tab-register").onclick = () => setMode("register");
+$("forgot-link").onclick = () => setMode("forgot");
+$("back-login").onclick = () => { state.resetToken = null; setMode("login"); };
+
+function authInfo(text) {
+  $("auth-info").textContent = text;
+  $("auth-info").classList.remove("hidden");
+}
+
+/** Opened from a reset link (?reset=…): show the new-password form for it. */
+async function openResetLink(token) {
+  state.resetToken = token;
+  // Keep the secret out of the address bar, history and Referer headers.
+  history.replaceState(null, "", location.pathname);
+  setMode("reset");
+  $("auth-view").classList.remove("hidden");
+  try {
+    const info = await api("/auth/reset-password/check", { method: "POST", body: JSON.stringify({ token }) });
+    $("auth-sub").textContent = "Choose a new password for " + info.email + ".";
+  } catch (err) {
+    state.resetToken = null;
+    $("auth-error").textContent = err.message;
+    $("password-field").classList.add("hidden");
+    $("confirm-field").classList.add("hidden");
+    $("password").required = false;
+    $("password2").required = false;
+    $("auth-submit").textContent = "Ask for a new link";
+  }
+}
 
 $("auth-form").onsubmit = async (e) => {
   e.preventDefault();
   const btn = $("auth-submit");
   btn.disabled = true;
   $("auth-error").textContent = "";
+  if (state.mode === "reset" && !state.resetToken) { setMode("forgot"); return; }
   try {
+    if (state.mode === "forgot") {
+      const r = await api("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email: $("email").value }) });
+      authInfo(r.message);
+      btn.textContent = "Send again";
+      return;
+    }
+    if (state.mode === "reset") {
+      if ($("password").value !== $("password2").value) throw new Error("The two passwords are not the same.");
+      const data = await api("/auth/reset-password", { method: "POST", body: JSON.stringify({ token: state.resetToken, newPassword: $("password").value }) });
+      state.resetToken = null;
+      state.token = data.token;
+      localStorage.setItem("token", data.token);
+      setMode("login");
+      await enterApp();
+      return;
+    }
     const payload = { email: $("email").value, password: $("password").value };
     if (state.mode === "register" && $("name").value.trim()) payload.name = $("name").value.trim();
     const data = await api("/auth/" + state.mode, { method: "POST", body: JSON.stringify(payload) });
@@ -715,8 +781,8 @@ async function refreshLikedCount() {
 
 function loadAdmin() {
   document.querySelectorAll(".ad-tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === state.adTab));
-  for (const tab of ["overview", "users", "logins", "liked", "quality"]) $("ad-" + tab).classList.toggle("hidden", tab !== state.adTab);
-  const load = { overview: loadOverview, users: loadUsers, logins: loadLogins, liked: loadLiked, quality: loadQuality }[state.adTab];
+  for (const tab of ["overview", "users", "logins", "liked", "quality", "training"]) $("ad-" + tab).classList.toggle("hidden", tab !== state.adTab);
+  const load = { overview: loadOverview, users: loadUsers, logins: loadLogins, liked: loadLiked, quality: loadQuality, training: loadTraining }[state.adTab];
   load();
 }
 document.querySelectorAll(".ad-tab").forEach((t) => (t.onclick = () => { state.adTab = t.dataset.tab; loadAdmin(); }));
@@ -931,8 +997,12 @@ async function loadQuality() {
 async function loadUsers() {
   const box = $("ad-users");
   await withLoading(box, async () => {
-    const users = await api("/users");
+    const [users, resets] = await Promise.all([api("/users"), api("/admin/password-resets").catch(() => null)]);
     box.innerHTML = "";
+    if (resets) {
+      showResetCount(resets.requests);
+      if (resets.requests.length) box.append(resetRequestsCard(resets));
+    }
     const wrap = el("div", "card table-card");
     const table = el("table", "ad-table");
     table.innerHTML = "<thead><tr><th>User</th><th>Role</th><th>Status</th><th>Chats</th><th>Questions</th><th title='Questions asked today / daily limit'>Today</th><th>Last login</th><th></th></tr></thead>";
@@ -961,6 +1031,10 @@ async function loadUsers() {
       const btn = (text, cls, fn) => { const b = el("button", "btn btn-sm " + (cls || ""), text); b.type = "button"; b.onclick = fn; actions.append(b); return b; };
       if (u.lockedUntil) btn("Unlock", "", async () => { try { await api("/users/" + u.id + "/unlock", { method: "POST" }); loadUsers(); } catch (err) { alert(err.message); } });
       btn("Reset password", "", () => openReset(u));
+      if (u.isActive) btn("Reset link", "", async () => {
+        try { showResetLink(u, await api("/users/" + u.id + "/reset-link", { method: "POST" })); }
+        catch (err) { alert(err.message); }
+      });
       if (u.role !== "ADMIN") btn("Daily limit", "", async () => {
         const v = prompt(`Questions per day for ${u.name || u.email}.\nA number (0 = no limit), or leave empty for the default.`, u.dailyLimit ?? "");
         if (v === null) return;
@@ -983,6 +1057,62 @@ async function loadUsers() {
     wrap.append(table);
     box.append(wrap);
   });
+}
+
+// ---- Forgot-password requests ----
+function showResetCount(requests) {
+  const n = requests.filter((r) => r.status === "pending").length;
+  $("ad-reset-count").textContent = n;
+  $("ad-reset-count").classList.toggle("hidden", !n);
+}
+async function refreshResetCount() {
+  if (state.user?.role !== "ADMIN") return;
+  try { showResetCount((await api("/admin/password-resets")).requests); } catch { /* ignore */ }
+}
+
+/** Copies a reset link for the admin to give to the user (chat, phone…). */
+async function showResetLink(user, data) {
+  const until = new Date(data.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const who = user.name ? user.name + " (" + user.email + ")" : user.email;
+  try {
+    await navigator.clipboard.writeText(data.link);
+    alert("Reset link for " + who + " copied. Send it to them yourself; it works once, until " + until + ".\n\n" + data.link);
+  } catch {
+    prompt("Reset link for " + who + " (works once, until " + until + "). Copy it and send it to them:", data.link);
+  }
+}
+
+function resetRequestsCard({ email, requests }) {
+  const card = el("div", "card rr-card");
+  card.append(el("h3", null, "🔑 Password reset requests"));
+  card.append(el("p", "muted", email
+    ? "E-mail could not be sent for these. Make a link and send it to the user yourself."
+    : "These people clicked \"Forgot password\". E-mail is not set up (SMTP_HOST, APP_URL in .env), so make a link and send it to them yourself, e.g. on chat. Check it is really them first."));
+  for (const r of requests) {
+    const row = el("div", "rr-row");
+    const who = el("div", "rr-who");
+    who.append(el("div", "ad-user-name", r.user.name || r.user.email), el("small", "muted", r.user.email + " · asked " + fmtWhen(r.createdAt) + (r.ip ? " · IP " + r.ip : "")));
+    const status = el("span", "badge " + (r.status === "pending" ? "PROCESSING" : "INDEXED"),
+      r.status === "pending" ? "Waiting" : "Link made · until " + new Date(r.expiresAt).toLocaleTimeString([], { timeStyle: "short" }));
+    const make = el("button", "btn btn-sm btn-primary", r.status === "pending" ? "Make link" : "New link");
+    make.type = "button";
+    make.disabled = !r.user.isActive;
+    make.title = r.user.isActive ? "A one-time link, valid 24 hours" : "The account is disabled";
+    make.onclick = async () => {
+      try { await showResetLink(r.user, await api("/admin/password-resets/" + r.id + "/link", { method: "POST" })); loadUsers(); }
+      catch (err) { alert(err.message); }
+    };
+    const drop = el("button", "btn btn-sm", "Dismiss");
+    drop.type = "button";
+    drop.onclick = async () => {
+      if (!confirm("Dismiss the request of " + r.user.email + "?" + (r.status === "sent" ? " The link already made stops working." : ""))) return;
+      try { await api("/admin/password-resets/" + r.id + "/dismiss", { method: "POST" }); loadUsers(); }
+      catch (err) { alert(err.message); }
+    };
+    row.append(who, status, make, drop);
+    card.append(row);
+  }
+  return card;
 }
 
 /** "12 / 50" (questions today / limit); red when the limit is reached. */
@@ -1024,8 +1154,8 @@ $("rp-form").onsubmit = async (e) => {
 };
 
 // ---- Login history ----
-const REASONS = { wrong_password: "Wrong password", unknown_email: "Unknown email", locked: "Blocked (locked)", disabled: "Account disabled" };
-const KINDS = { login: "Login", "change-password": "Change password", register: "Sign-up", "admin-reset": "Admin reset", "admin-unlock": "Admin unlock" };
+const REASONS = { wrong_password: "Wrong password", unknown_email: "Unknown email", locked: "Blocked (locked)", disabled: "Account disabled", reset_requested: "Link asked" };
+const KINDS = { login: "Login", "change-password": "Change password", register: "Sign-up", "admin-reset": "Admin reset", "admin-unlock": "Admin unlock", "forgot-password": "Forgot password", "reset-password": "Reset by link" };
 let loginTimer;
 async function loadLogins() {
   const box = $("ad-login-list");
@@ -1045,7 +1175,7 @@ async function loadLogins() {
     for (const r of rows) {
       const tr = el("tr");
       const res = el("td");
-      res.append(el("span", "badge " + (r.success ? "INDEXED" : "FAILED"), r.success ? "Success" : REASONS[r.reason] || r.reason || "Failed"));
+      res.append(el("span", "badge " + (r.success ? "INDEXED" : r.reason === "reset_requested" ? "PROCESSING" : "FAILED"), r.success ? "Success" : REASONS[r.reason] || r.reason || "Failed"));
       tr.append(el("td", "muted", fmtWhen(r.createdAt)), el("td", null, r.email), el("td", null, KINDS[r.kind] || r.kind), res, el("td", "muted", r.ip || "—"));
       tb.append(tr);
     }
@@ -1092,6 +1222,150 @@ async function loadLiked() {
       card.append(head, ql, al, actions);
       box.append(card);
     }
+  });
+}
+
+// ---- Training data (file for fine-tuning an own model) ----
+const TRAIN_SYSTEM = "You are the company's helpful assistant. Answer in the same language as the question (English, Hindi or Hinglish). Keep answers short and correct.";
+const SKIP_LABEL = {
+  followUp: "follow-up questions (\"who is he?\") — verify them in 👍 Liked answers to include them",
+  live: "live questions (scores, weather, prices) — out of date the next day",
+  imageOnly: "questions that were only a picture",
+  repeat: "repeats of the same question",
+  empty: "empty or very short answers",
+  tooLong: "very long answers",
+};
+
+async function loadTraining() {
+  const box = $("ad-training");
+  await withLoading(box, async () => {
+    const s = await api("/admin/training-data");
+    box.innerHTML = "";
+    box.append(el("p", "muted ad-note", "Question → answer pairs people confirmed, as a JSONL file for fine-tuning an own model (Unsloth, Axolotl, OpenAI or Gemini). Only good, checked answers go in: the model learns its mistakes too."));
+
+    // What to include
+    const opts = el("div", "card ad-card tr-opts");
+    opts.append(el("h3", null, "What goes in"));
+    const check = (label, count, on, note) => {
+      const l = el("label", "ad-check tr-check");
+      const c = el("input"); c.type = "checkbox"; c.checked = on;
+      l.append(c, el("span", null, label), el("b", null, String(count)));
+      if (note) l.append(el("span", "muted", note));
+      opts.append(l);
+      return c;
+    };
+    const cVerified = check("Verified answers", s.verified, true, "checked by an admin — the best data");
+    const cLiked = check("👍 Liked answers", s.liked, true, "stand-alone questions only");
+    const kbChecks = [];
+    const withFaqs = s.knowledgeBases.filter((k) => k.faqs);
+    if (withFaqs.length) opts.append(el("div", "tr-sub muted", "Knowledge-base FAQs"));
+    for (const k of withFaqs) {
+      const c = check("FAQs: " + k.name, k.faqs, !k.restricted, k.restricted ? "🔒 restricted — a trained model answers everyone" : "");
+      c.dataset.kb = k.id;
+      kbChecks.push(c);
+    }
+    const sysLabel = el("label", "tr-sys", "System prompt (optional, goes in every example)");
+    const sys = el("textarea"); sys.rows = 2; sys.maxLength = 2000; sys.value = TRAIN_SYSTEM;
+    sysLabel.append(sys);
+    const split = el("label", "ad-check tr-check");
+    const cSplit = el("input"); cSplit.type = "checkbox";
+    split.append(cSplit, el("span", null, "Keep 10% aside as a test file"), el("span", "muted", "to check the trained model on questions it never saw"));
+    opts.append(sysLabel, split);
+    box.append(opts);
+
+    // Preview + download
+    const out = el("div", "card ad-card");
+    box.append(out);
+
+    const params = (part) => {
+      const p = new URLSearchParams();
+      const sources = [cVerified.checked && "verified", cLiked.checked && "liked", kbChecks.some((c) => c.checked) && "faq"].filter(Boolean);
+      p.set("sources", sources.join(","));
+      p.set("kb", kbChecks.filter((c) => c.checked).map((c) => c.dataset.kb).join(","));
+      if (sys.value.trim()) p.set("system", sys.value.trim());
+      p.set("part", part);
+      return p;
+    };
+
+    const download = async (part, btn) => {
+      btn.disabled = true;
+      try {
+        const res = await fetch(API + "/admin/training-data/export?" + params(part), { headers: { Authorization: "Bearer " + state.token } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Download failed (" + res.status + ")");
+        const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "training.jsonl";
+        const a = el("a");
+        a.href = URL.createObjectURL(await res.blob());
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      } catch (err) { alert(err.message); }
+      btn.disabled = false;
+    };
+
+    let seq = 0;
+    const preview = async () => {
+      const mine = ++seq;
+      if (!cVerified.checked && !cLiked.checked && !kbChecks.some((c) => c.checked)) {
+        out.replaceChildren(el("p", "muted", "Choose at least one source."));
+        return;
+      }
+      out.replaceChildren(el("p", "muted", "Counting…"));
+      try {
+        const p = await api("/admin/training-data/preview?" + params("all"));
+        if (mine !== seq) return;
+        out.innerHTML = "";
+        const head = el("div", "q-head");
+        const big = el("div", "q-big");
+        big.append(el("div", "q-pct " + (p.count >= s.recommended ? "ok" : p.count >= 100 ? "mid" : "bad"), String(p.count)),
+          el("div", "muted", `examples · ${p.bySource.verified} verified, ${p.bySource.liked} liked, ${p.bySource.faq} FAQ`));
+        const side = el("div", "q-side");
+        side.append(el("div", "muted", p.count >= s.recommended
+          ? "Enough to try a fine-tune."
+          : `Aim for ${s.recommended}+ examples before training; fewer than that changes little. Keep verifying 👍 answers and adding FAQs.`));
+        const btns = el("div", "row-actions");
+        const mk = (label, part, primary) => { const b = el("button", "btn" + (primary ? " btn-primary" : ""), label); b.type = "button"; b.disabled = !p.count; b.onclick = () => download(part, b); btns.append(b); };
+        if (cSplit.checked) {
+          mk(`Download training file (${p.count - p.testCount})`, "train", true);
+          mk(`Download test file (${p.testCount})`, "test");
+        } else mk("Download JSONL", "all", true);
+        side.append(btns);
+        head.append(big, side);
+        out.append(head);
+
+        const skipped = Object.entries(p.skipped).filter(([, n]) => n);
+        if (skipped.length) {
+          const ul = el("ul", "tr-skip muted");
+          for (const [k, n] of skipped) ul.append(el("li", null, `${n} left out: ${SKIP_LABEL[k] || k}`));
+          out.append(el("div", "tr-sub muted", "Left out"), ul);
+        }
+        if (p.examples.length) {
+          out.append(el("div", "tr-sub muted", "First lines of the file"));
+          out.append(el("pre", "tr-pre", p.examples.join("\n")));
+        }
+      } catch (err) {
+        if (mine === seq) out.replaceChildren(el("p", "error", err.message));
+      }
+    };
+
+    let timer = null;
+    const later = () => { clearTimeout(timer); timer = setTimeout(preview, 400); };
+    for (const c of [cVerified, cLiked, cSplit, ...kbChecks]) c.onchange = preview;
+    sys.oninput = later;
+    preview();
+
+    // How to use the file
+    const how = el("details", "card ad-card tr-how");
+    how.append(el("summary", null, "How to train a model with this file"));
+    const steps = el("ol");
+    for (const t of [
+      "Download the JSONL (tick “Keep 10% aside” to also get a test file).",
+      "Open training/finetune_unsloth.ipynb (in the project) in Google Colab, choose a T4 GPU and Run all; it asks for the file. LoRA training on ~1000 examples takes about 30 min – 2 h on the free GPU. Full steps: training/README.md.",
+      "The notebook saves a GGUF file to Google Drive. Run it with Ollama on your server, using training/Modelfile: ollama create company-assistant -f Modelfile.",
+      "Put it in backend/.env as the backup model: FALLBACK_API_URL=http://localhost:11434/v1 and FALLBACK_MODEL=company-assistant.",
+      "Ask it the questions in the test file and compare with the current bot before relying on it.",
+    ]) steps.append(el("li", null, t));
+    how.append(steps);
+    box.append(how);
   });
 }
 
@@ -2347,6 +2621,7 @@ async function enterApp() {
   $("nav-admin").classList.toggle("hidden", state.user.role !== "ADMIN");
   refreshLikedCount();
   refreshPendingCount();
+  refreshResetCount();
   refreshUsage();
   $("auth-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
@@ -2361,6 +2636,8 @@ async function enterApp() {
 
 (async () => {
   setMode("login");
+  const resetToken = new URLSearchParams(location.search).get("reset");
+  if (resetToken) { await openResetLink(resetToken); return; }
   if (state.token) {
     // api() already logged out with the server's reason on 401; keep that message.
     try { await enterApp(); return; } catch { if (state.token) logout(); }

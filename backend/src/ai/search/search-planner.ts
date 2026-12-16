@@ -13,18 +13,26 @@ const NEWS_WORDS =
 const NO_SEARCH =
   /^(hi+|hello|hey|thanks?|thank you|ok(ay)?|bye|good (morning|night|evening)|namaste|dhanyavaad|shukriya|kaise ho|how are you)[\s!.?]*$/i;
 
+/** "wrong answer", "galat hai"…: a complaint about the last answer, not a new question. */
+const COMPLAINT = /^(that'?s |this is |it'?s |ye |yeh |jawab |answer )?(wrong|incorrect|not (correct|right)|galat|glat|sahi nahi|shi nahi|thik nahi)( answer| jawab| hai| h| he| ho| bataya| btaya| info)*[\s!.?]*$/i;
+export const isComplaint = (text: string) => COMPLAINT.test(text.trim());
+/** Follow-ups that need the earlier question: "this match", "inka", "he"… */
+const FOLLOW_UP = /\b(this|that|these|those|he|she|him|her|his|they|them|their|isme|iska|iski|iske|uska|uski|uske|inka|inki|inke|unka|unki|unke|ye|yeh|wo|woh|vo)\b/i;
+
 /** Used when the planner model is unavailable: search anything that looks like a question. */
 const planCache = new TtlCache<SearchPlan>(10 * 60_000);
 
-function heuristic(question: string, previous: string, hasFiles: boolean): SearchPlan {
+function heuristic(question: string, previous: string, hasFiles: boolean, earlier: string = previous): SearchPlan {
   const q = question.trim();
   // With files in the chat, most short questions are about the files: search only for clear news/facts.
   if (hasFiles && !NEWS_WORDS.test(q)) return { search: false, query: "", news: false };
+  // "wrong answer hai": search the question it was about again.
+  if (COMPLAINT.test(q) && earlier) return { search: true, query: earlier.slice(0, 200), news: NEWS_WORDS.test(earlier) };
   const code = /```|\bfunction\b|=>|;\s*$|\bconsole\.|\bdef \w+\(|[{}]{2}/.test(q);
   const math = /^[\d\s+\-*/^().=x]+$/i.test(q);
   const search = q.length >= 8 && !NO_SEARCH.test(q) && !code && !math;
-  const query = q.length < 40 && previous ? `${previous} ${q}` : q;
-  return { search, query: query.slice(0, 200), news: NEWS_WORDS.test(q) };
+  const query = earlier && (q.length < 40 || FOLLOW_UP.test(q)) ? `${earlier} ${q}` : q;
+  return { search, query: query.slice(0, 200), news: NEWS_WORDS.test(q) || NEWS_WORDS.test(earlier) && FOLLOW_UP.test(q) };
 }
 
 function today() {
@@ -42,6 +50,8 @@ export async function planSearch(
   files: string[] = [],
 ): Promise<SearchPlan> {
   const previous = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
+  // The last real question (not "wrong answer hai"), for the fallback when the planner is down.
+  const earlier = [...history].reverse().find((m) => m.role === "user" && !COMPLAINT.test(m.content.trim()))?.content ?? "";
   if (!question.trim() || NO_SEARCH.test(question.trim())) return { search: false, query: "", news: false };
 
   const recent = history.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 400)}`).join("\n");
@@ -87,6 +97,6 @@ export async function planSearch(
     return plan;
   } catch (err) {
     console.warn("[search] planner failed, using heuristic:", (err as Error).message);
-    return heuristic(question, previous, files.length > 0);
+    return heuristic(question, previous, files.length > 0, earlier);
   }
 }

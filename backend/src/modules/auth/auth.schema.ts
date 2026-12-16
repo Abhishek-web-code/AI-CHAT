@@ -30,5 +30,17 @@ export const resetPasswordSchema = z.object({
   newPassword: passwordSchema,
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+
+export const resetTokenSchema = z.object({
+  token: z.string().trim().min(20).max(200),
+});
+
+export const resetWithTokenSchema = resetTokenSchema.extend({
+  newPassword: passwordSchema,
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

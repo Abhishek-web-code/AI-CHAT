@@ -4,6 +4,12 @@
  */
 
 const bearer = [{ bearerAuth: [] }];
+const trainingParams = [
+  { name: "sources", in: "query", schema: { type: "string", default: "verified,liked,faq" }, description: "Comma-separated: verified, liked, faq" },
+  { name: "kb", in: "query", schema: { type: "string" }, description: "Comma-separated knowledge base ids for FAQs. Missing = every knowledge base that is not restricted." },
+  { name: "system", in: "query", schema: { type: "string" }, description: "System prompt put in every example (optional)" },
+  { name: "part", in: "query", schema: { type: "string", enum: ["all", "train", "test"], default: "all" }, description: "train = about 90%, test = the other 10% (same split every time)" },
+];
 const id = (name: string, description: string) => ({ name, in: "path", required: true, description, schema: { type: "integer", example: 1 } });
 const json = (schema: object, example?: unknown) => ({ content: { "application/json": { schema, ...(example !== undefined && { example }) } } });
 const FAQ_ITEM = { type: "object", properties: { id: { type: "integer" }, question: { type: "string" }, answer: { type: "string" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" }, createdBy: { type: "object", properties: { name: { type: "string", nullable: true }, email: { type: "string" } } } } };
@@ -265,6 +271,45 @@ export const openapiSpec = {
         responses: { 200: ok("Changed; use the new token", ref("AuthResult")), 400: err("Current password is incorrect / weak new password"), 429: err("Too many failed attempts"), ...common },
       },
     },
+    "/api/auth/forgot-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Forgot password: ask for a reset link",
+        description:
+          "With e-mail set up (SMTP_HOST and APP_URL) a one-time link (valid RESET_LINK_MINUTES) is e-mailed; otherwise the request waits for an admin " +
+          "(`GET /api/admin/password-resets`). The answer is the same whether or not the e-mail has an account. Limit: 3 per e-mail and 10 per IP per hour.",
+        requestBody: { required: true, ...json({ type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } } }, { email: "user@company.com" }) },
+        responses: {
+          200: ok("Request taken", { type: "object", properties: { via: { type: "string", enum: ["email", "admin"] }, message: { type: "string" } } }),
+          400: err("Not an e-mail address"),
+          429: err("Too many requests"),
+        },
+      },
+    },
+    "/api/auth/reset-password/check": {
+      post: {
+        tags: ["Auth"],
+        summary: "Check a reset link",
+        description: "`token` is the `reset` value of the link (`/?reset=…`).",
+        requestBody: { required: true, ...json({ type: "object", required: ["token"], properties: { token: { type: "string" } } }) },
+        responses: {
+          200: ok("Valid", { type: "object", properties: { email: { type: "string", example: "ab•••@company.com" }, expiresAt: { type: "string", format: "date-time" } } }),
+          400: err("Invalid, used or expired link"),
+        },
+      },
+    },
+    "/api/auth/reset-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Set a new password with a reset link",
+        description: "The link works once. The user is logged out everywhere else and logged in here (the response has the token).",
+        requestBody: {
+          required: true,
+          ...json({ type: "object", required: ["token", "newPassword"], properties: { token: { type: "string" }, newPassword: { type: "string", minLength: 8 } } }),
+        },
+        responses: { 200: ok("Password changed; logged in", ref("AuthResult")), 400: err("Invalid, used or expired link / weak password") },
+      },
+    },
 
     // ---------------- Users ----------------
     "/api/users/me": {
@@ -366,6 +411,34 @@ export const openapiSpec = {
         responses: { 202: ok("Started or skipped", { type: "object" }), 409: err("A check is already running"), 403: err("Not an admin"), ...common },
       },
     },
+    "/api/admin/training-data": {
+      get: {
+        tags: ["Admin"],
+        summary: "Training data for fine-tuning: what can be exported",
+        description: "Counts of active verified answers, 👍 answers (stand-alone questions only, with the reasons others are left out) and FAQs per knowledge base (restricted ones marked).",
+        security: bearer,
+        responses: { 200: ok("Counts", { type: "object" }), 403: err("Not an admin"), ...common },
+      },
+    },
+    "/api/admin/training-data/preview": {
+      get: {
+        tags: ["Admin"],
+        summary: "Count and first lines of the training file",
+        security: bearer,
+        parameters: trainingParams,
+        responses: { 200: ok("count, total, testCount, bySource, skipped, examples", { type: "object" }), 400: err("Bad options"), 403: err("Not an admin"), ...common },
+      },
+    },
+    "/api/admin/training-data/export": {
+      get: {
+        tags: ["Admin"],
+        summary: "Download the training file (JSONL)",
+        description: 'One example per line in the chat format Unsloth, Axolotl, OpenAI and Gemini fine-tuning read: `{"messages":[{"role":"system",…},{"role":"user",…},{"role":"assistant",…}]}`. Citations like [1] are removed and repeated questions kept once. The `X-Example-Count` header gives the number of lines.',
+        security: bearer,
+        parameters: trainingParams,
+        responses: { 200: { description: "JSONL file", content: { "application/x-ndjson": { schema: { type: "string" } } } }, 400: err("Bad options"), 403: err("Not an admin"), ...common },
+      },
+    },
     "/api/media/entities": {
       post: {
         tags: ["Media"],
@@ -392,6 +465,44 @@ export const openapiSpec = {
         description: "Users, questions (today / week / total), 👍/👎 and satisfaction, verified answers, documents, logins in the last 24h, AI status, questions per day (14 days) and the most active users.",
         security: bearer,
         responses: { 200: ok("Stats", { type: "object" }), 403: err("Not an admin"), ...common },
+      },
+    },
+    "/api/admin/password-resets": {
+      get: {
+        tags: ["Admin"],
+        summary: "Forgot-password requests waiting for an admin",
+        description: "`email`: whether reset links are e-mailed. `requests`: waiting requests (status pending) and links made but not used yet (status sent).",
+        security: bearer,
+        responses: { 200: ok("Requests", { type: "object", properties: { email: { type: "boolean" }, requests: { type: "array", items: { type: "object" } } } }), 403: err("Not an admin"), ...common },
+      },
+    },
+    "/api/admin/password-resets/{id}/link": {
+      post: {
+        tags: ["Admin"],
+        summary: "Make the reset link for a request",
+        description: "A one-time link, valid 24 hours, for the admin to send to the user. A link made earlier for the request stops working.",
+        security: bearer,
+        parameters: [id("id", "Request id")],
+        responses: { 200: ok("Link", { type: "object", properties: { link: { type: "string" }, expiresAt: { type: "string", format: "date-time" } } }), 400: err("Account disabled"), 403: err("Not an admin"), 404: err("Not found"), ...common },
+      },
+    },
+    "/api/admin/password-resets/{id}/dismiss": {
+      post: {
+        tags: ["Admin"],
+        summary: "Close a request without a link",
+        security: bearer,
+        parameters: [id("id", "Request id")],
+        responses: { 204: { description: "Closed" }, 403: err("Not an admin"), 404: err("Not found"), ...common },
+      },
+    },
+    "/api/users/{id}/reset-link": {
+      post: {
+        tags: ["Users"],
+        summary: "Admin: a one-time reset link for a user",
+        description: "Valid 24 hours; the admin sends it to the user. Their other open reset requests close.",
+        security: bearer,
+        parameters: [id("id", "User id")],
+        responses: { 200: ok("Link", { type: "object", properties: { link: { type: "string" }, expiresAt: { type: "string", format: "date-time" } } }), 400: err("Account disabled"), 403: err("Not an admin"), 404: err("User not found"), ...common },
       },
     },
     "/api/admin/liked-answers": {

@@ -166,10 +166,23 @@ Admins see **Admin** in the sidebar:
   the test set, the next part each night, plus the questions added from wrong answers. Shows the accuracy
   (target 95%), the answers that were wrong, and past runs; **Run now** starts one. A run does not start, and
   stops early, when the main model is low on requests, so users keep their quota.
+- **Training data:** downloads the question → answer pairs people confirmed (verified answers, 👍 answers,
+  knowledge-base FAQs) as a JSONL file for fine-tuning an own model (Unsloth/Axolotl, OpenAI, Gemini). 👍 answers
+  to follow-up questions ("who is he?") and live questions (scores, weather) are left out; FAQs of restricted
+  knowledge bases only when ticked, since a trained model answers everyone. **Keep 10% aside** gives a separate
+  test file. Training it: [`training/`](training/README.md) (Colab notebook, Ollama `Modelfile`); the trained model is used through
+  `FALLBACK_API_URL` / `FALLBACK_MODEL`.
 - **Wrong answers → test set:** on a 👎 report (Verified answers), **Add to test set** saves the question with
   the words the right answer must contain (`Bhishma; Vyasa|Vyas`). `npm run eval` and the nightly check run it
   from then on, so a fixed mistake is checked after every change.
-- **Login history:** every login, sign-up, password change, reset and unlock, with IP; filter by email or failures.
+- **Forgot password:** the login page has **Forgot password?**. With e-mail set up (`SMTP_HOST`, `APP_URL`) the user
+  gets a one-time link by e-mail (valid `RESET_LINK_MINUTES`, default 30). Without it, the request shows under
+  **Admin → Users** (the tab shows how many are waiting): **Make link** copies a one-time link (valid 24 hours) that
+  you send to the user yourself, after checking it is really them. **Reset link** on any user's row does the same
+  without a request. Opening the link asks for the new password twice; the user is then logged in, logged out
+  everywhere else, and the link stops working. The page never says whether an e-mail has an account; 3 requests
+  per e-mail and 10 per IP per hour.
+- **Login history:** every login, sign-up, password change, reset, unlock and reset request, with IP; filter by email or failures.
 - **👍 Liked answers:** answers users liked; edit if needed and make them verified answers in one click.
 
 ## Pictures in answers
@@ -231,6 +244,11 @@ All routes except auth and health need `Authorization: Bearer <token>`.
 |---|---|---|
 | GET | `/api/health` | DB + Groq status |
 | POST | `/api/auth/register`, `/api/auth/login` | Returns `{ user, token }` |
+| POST | `/api/auth/forgot-password` | `{ email }`: e-mails a reset link, or sends the request to the admins |
+| POST | `/api/auth/reset-password/check`, `/api/auth/reset-password` | `{ token }` / `{ token, newPassword }`: check a reset link / set the new password (returns `{ user, token }`) |
+| GET | `/api/admin/password-resets` | Admin: reset requests waiting (`POST …/:id/link` makes the link, `POST …/:id/dismiss`) |
+| GET | `/api/admin/training-data` | Admin: what can go into a training file (`…/preview` counts + first lines, `…/export` downloads the JSONL; `?sources=verified,liked,faq&kb=1,2&system=…&part=all\|train\|test`) |
+| POST | `/api/users/:id/reset-link` | Admin: a one-time reset link for a user (24 hours) |
 | GET | `/api/users/me` | Current user |
 | GET/POST | `/api/knowledge-bases` | List / create (`{ name, description? }`) |
 | PATCH/DELETE | `/api/knowledge-bases/:id` | Owner or ADMIN only |
@@ -272,6 +290,9 @@ All routes except auth and health need `Authorization: Bearer <token>`.
 | `FACT_CHECK` | `true` | Self-check of numbers/dates/names in sourced answers (one small extra AI call when needed) |
 | `ANSWER_CACHE` / `ANSWER_CACHE_HOURS` | `true` / `24` | Reuse answers to repeated standalone questions (web-based answers: 30 minutes) |
 | `FALLBACK_HELPER_MODEL` | empty | Backup model for small jobs (search planning, fact check); empty = `FALLBACK_MODEL`. E.g. `FALLBACK_MODEL=gemini-3.8-flash` for answers and `FALLBACK_HELPER_MODEL=gemini-3.5-flash-lite` (fast) for helpers |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | empty / `587` / `false` | Mail server for "Forgot password" e-mails (Gmail: `smtp.gmail.com`, an App Password). Empty: requests go to the admins |
+| `APP_URL` | empty | The address users open the app at (e.g. `https://chat.example.com`); needed for e-mailed links |
+| `RESET_LINK_MINUTES` | `30` | How long an e-mailed reset link works |
 | `USER_DAILY_LIMIT` | `50` | Questions per user per day (IST), so one user cannot use up the AI quota; `0` = no limit. Admins have no limit and can set a different limit per user. Users see how many are left under the message box |
 | `AUTO_EVAL` / `AUTO_EVAL_HOUR` / `AUTO_EVAL_CASES` | `true` / `2` / `15` | Nightly quality check (Admin → Quality) |
 | `HELPER_RESERVE` | `15` | When the helper model has this many requests left today, helper jobs move to the backup provider |

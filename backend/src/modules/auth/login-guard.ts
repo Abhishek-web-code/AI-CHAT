@@ -18,7 +18,7 @@ const REGISTER_WINDOW_MS = 60 * 60_000;
 const MAX_REGISTER_PER_IP = 10;
 const KEEP_DAYS = 90;
 
-export type AttemptKind = "login" | "change-password" | "register" | "admin-reset" | "admin-unlock";
+export type AttemptKind = "login" | "change-password" | "register" | "admin-reset" | "admin-unlock" | "forgot-password" | "reset-password";
 const COUNTED = ["wrong_password", "unknown_email"];
 
 const norm = (email: string) => email.trim().toLowerCase();

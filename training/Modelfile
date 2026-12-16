@@ -1,0 +1,19 @@
+# Ollama model file for the fine-tuned model (Qwen 2.5 chat format).
+# Put the .gguf file from the notebook in this folder, set its name below, then:
+#   ollama create company-assistant -f Modelfile
+FROM ./company-assistant.Q4_K_M.gguf
+
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+
+# Same system prompt as in the training file (Admin → Training data).
+SYSTEM """You are the company's helpful assistant. Answer in the same language as the question (English, Hindi or Hinglish). Keep answers short and correct."""
+
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
+PARAMETER temperature 0.3
+PARAMETER num_ctx 4096

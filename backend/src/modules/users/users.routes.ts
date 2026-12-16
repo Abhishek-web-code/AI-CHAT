@@ -5,6 +5,7 @@ import { AppError } from "../../middlewares/error.middleware";
 import { resetPassword, toPublicUser } from "../auth/auth.service";
 import { resetPasswordSchema } from "../auth/auth.schema";
 import { activeLocks, history } from "../auth/login-guard";
+import { makeLinkForUser } from "../auth/password-reset";
 import { validateBody } from "../../middlewares/validate.middleware";
 import { toId } from "../../utils/id";
 import { z } from "zod";
@@ -34,6 +35,11 @@ router.get("/me", async (req, res) => {
 router.post("/:id/reset-password", requireRole("ADMIN"), validateBody(resetPasswordSchema), async (req, res) => {
   const user = await resetPassword(toId(req.params.id, "user id"), req.body.newPassword, req.ip);
   res.json({ success: true, data: user, message: "Password reset. The user must log in with the new password." });
+});
+
+/** Admin: a one-time link (24 hours) the user opens to choose a new password; the admin gives it to them. */
+router.post("/:id/reset-link", requireRole("ADMIN"), async (req, res) => {
+  res.json({ success: true, data: await makeLinkForUser(toId(req.params.id, "user id"), `${req.protocol}://${req.get("host")}`) });
 });
 
 /** Admin: login history (newest first). ?email=  ?userId=  ?failed=true  ?take=100 */
